@@ -49,6 +49,106 @@
   gap: var(--spacingMedium);
   margin-bottom: 14px;
 }
+/* Assignment lock buttons match the compact shared item actions. */
+.itemAssignmentButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 48px;
+  width: 48px;
+  height: 48px;
+  padding: 9px;
+  border: 1px solid var(--borderColor);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.38);
+  color: var(--textSecondary);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.itemAssignmentButton svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.itemAssignmentButton.itemAssigned {
+  border-color: var(--primaryColor);
+  color: var(--primaryColor);
+  background: color-mix(in srgb, var(--primaryColor) 12%, transparent);
+}
+.itemAssignmentButton:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.itemAssignmentButton:focus-visible,
+.itemAssignmentMember:focus-visible {
+  outline: 3px solid var(--primaryColor);
+  outline-offset: 2px;
+}
+/* Keep the assignment chooser centered, readable, and touch friendly on small screens. */
+.itemAssignmentOverlay {
+  padding: 16px;
+}
+.itemAssignmentDialog {
+  width: min(100%, 380px);
+  max-height: min(78dvh, 620px);
+  overflow-y: auto;
+  padding: clamp(18px, 5vw, 26px);
+  background: color-mix(in srgb, var(--cardColor) 88%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(1.35);
+  backdrop-filter: blur(18px) saturate(1.35);
+}
+.itemAssignmentDialog .dialogTitle {
+  padding-right: 24px;
+  font-size: clamp(18px, 4vw, 22px);
+}
+.itemAssignmentDialog .dialogMessage {
+  margin-bottom: 12px;
+  overflow-wrap: anywhere;
+}
+.itemAssignmentMembers {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+.itemAssignmentMember {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1px solid var(--borderColor);
+  border-radius: var(--radiusMedium);
+  background: color-mix(in srgb, var(--cardColor) 74%, transparent);
+  color: var(--textPrimary);
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.itemAssignmentMember[aria-current="true"] {
+  border-color: var(--primaryColor);
+  color: var(--primaryColor);
+}
+.itemAssignmentDialog .dialogActions {
+  flex-wrap: wrap;
+}
+.itemAssignmentDialog .dialogActions button {
+  min-width: 112px;
+}
+.itemTitleSection {
+  min-width: 0;
+}
+@media (max-width: 360px) {
+  .itemAssignmentDialog .dialogActions button {
+    flex: 1 1 100%;
+  }
+}
 /* Item Title Section */
 .itemTitleSection {
   display: flex;

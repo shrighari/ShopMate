@@ -511,6 +511,15 @@ registerLanguage("fr", {
   },
   // Labels and validation messages for shopping items and purchases.
   item: {
+    assignmentLock: "Prendre l’article",
+    assignmentLocked: "Cet article est attribué",
+    assignmentManage: "Gérer l’attribution",
+    assignmentTitle: "Attribuer l’article à",
+    myself: "Moi-même",
+    assignmentRelease: "Libérer l’article",
+    assignmentReleased: "Article libéré pour tous",
+    assignmentSelfAssigned: "Article attribué à vous",
+    assignmentAssigned: "Article attribué à {{name}}",
     actualPricePaid: "Prix réellement payé",
     addItem: "Ajouter un article",
     addMoreQuantity: "Ajouter une quantité",

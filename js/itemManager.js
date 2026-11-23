@@ -209,6 +209,7 @@ function renderEditItemForm(itemId) {
   if (!item) {
     return;
   }
+  if (typeof canCurrentUserUseItem === "function" && !canCurrentUserUseItem(item)) return;
   const imageUrl = getProductImage(item.name);
   bottomSheetContent.innerHTML = `
     <div class="bottomSheetHeader">
@@ -687,6 +688,7 @@ function updateDuplicateQuantity(itemId, newQuantity) {
   if (!item || item.purchased || isRecurringShoppingItem(item)) {
     return;
   }
+  if (typeof canCurrentUserUseItem === "function" && !canCurrentUserUseItem(item)) return;
   const quantityToAdd = Number(newQuantity);
   if (!Number.isFinite(quantityToAdd) || quantityToAdd <= 0) {
     return;
@@ -709,6 +711,7 @@ function updateItem(originalItemId) {
   if (!item) {
     return;
   }
+  if (typeof canCurrentUserUseItem === "function" && !canCurrentUserUseItem(item)) return;
   const newName = document.getElementById("editItemNameInput").value.trim();
   const newQuantity = document
     .getElementById("editItemQuantityInput")
@@ -795,6 +798,7 @@ function openPurchaseConfirmation(itemId) {
   if (!item) {
     return;
   }
+  if (typeof canCurrentUserUseItem === "function" && !canCurrentUserUseItem(item)) return;
   /* Re-adding a purchased item */
   if (appState.activeTab === "purchased" && item.purchased) {
     const seriesId = item.recurrence?.enabled === true &&
@@ -919,6 +923,7 @@ function confirmPurchase(itemId) {
   if (!item) {
     return;
   }
+  if (typeof canCurrentUserUseItem === "function" && !canCurrentUserUseItem(item)) return;
   const actualPriceInput = document.getElementById("actualPriceInput");
   const rawActualPrice = actualPriceInput?.value.trim() ?? "";
   const enteredActualPrice =
@@ -984,6 +989,7 @@ function confirmPurchase(itemId) {
   }
   item.purchased = !item.purchased;
   if (item.purchased) {
+    item.assignment = null;
     item.purchaseDate = new Date().toISOString();
     if (item.recurrence && item.recurrence.enabled === true) {
       item.recurrence.lastGeneratedDate = null;
@@ -1107,6 +1113,7 @@ function deleteItem(itemId) {
     return;
   }
   const deletedItem = currentCategory.items[itemIndex];
+  if (typeof canCurrentUserUseItem === "function" && !canCurrentUserUseItem(deletedItem)) return;
   currentCategory.items.splice(itemIndex, 1);
   saveAppState();
   renderFilteredItems();

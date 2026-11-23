@@ -2,6 +2,12 @@
 function initializeSwipeGestures() {
   const cards = document.querySelectorAll(".swipeCard");
   cards.forEach(function (card) {
+    if (card.dataset.itemAssigned === "true") {
+      card.ontouchstart = null;
+      card.ontouchmove = null;
+      card.ontouchend = null;
+      return;
+    }
     const wrapper = card.closest(".swipeWrapper");
     let startX = 0;
     let currentX = 0;

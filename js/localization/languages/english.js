@@ -494,6 +494,15 @@ registerLanguage("en", {
   },
   // Labels and validation messages for shopping items and purchases.
   item: {
+    assignmentLock: "Claim item",
+    assignmentLocked: "This item is assigned",
+    assignmentManage: "Manage item assignment",
+    assignmentTitle: "Assign item to",
+    myself: "Myself",
+    assignmentRelease: "Release item",
+    assignmentReleased: "Item released for everyone",
+    assignmentSelfAssigned: "Item assigned to you",
+    assignmentAssigned: "Item assigned to {{name}}",
     actualPricePaid: "Actual Price Paid",
     addItem: "Add Item",
     addMoreQuantity: "Add More Quantity",

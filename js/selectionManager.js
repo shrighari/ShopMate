@@ -55,6 +55,7 @@ function bulkFavoriteItems() {
   appState.selectedItems.forEach(function (itemId) {
     const category = getActiveCategory();
     const selected = category?.items.find(function (item) { return item.id === itemId || item.name === itemId; });
+    if (selected && typeof canCurrentUserUseItem === "function" && !canCurrentUserUseItem(selected)) return;
     const itemName = selected?.name || itemId;
     toggleFavorite(itemName);
   });

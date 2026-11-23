@@ -60,18 +60,25 @@ if (itemList && !itemList.dataset.itemActionsBound) {
       }
 
       switch (actionElement.dataset.itemAction) {
+        case "assignment":
+          manageItemAssignment(item.id);
+          break;
         case "edit":
+          if (!canCurrentUserUseItem(item)) return;
           if (!appState.selectionMode && item.id) {
             renderEditItemForm(item.id);
           }
           break;
         case "favorite":
+          if (!canCurrentUserUseItem(item)) return;
           toggleFavorite(item.name);
           break;
         case "add-favorite":
+          if (!canCurrentUserUseItem(item)) return;
           addFavoriteToList(item.name);
           break;
         case "purchase":
+          if (!canCurrentUserUseItem(item)) return;
           if (item.id) {
             openPurchaseConfirmation(item.id);
           }
@@ -80,7 +87,10 @@ if (itemList && !itemList.dataset.itemActionsBound) {
       return;
     }
 
-    if (appState.selectionMode) {
+    const item = getFilteredItems().find(function (candidate) {
+      return String(candidate.id || candidate.name) === card.dataset.itemId;
+    });
+    if (appState.selectionMode && item && canCurrentUserUseItem(item)) {
       toggleItemSelection(card.dataset.itemId);
     }
   });
@@ -91,7 +101,12 @@ if (itemList && !itemList.dataset.itemActionsBound) {
       return;
     }
     event.preventDefault();
-    toggleItemSelection(card.dataset.itemId);
+    const item = getFilteredItems().find(function (candidate) {
+      return String(candidate.id || candidate.name) === card.dataset.itemId;
+    });
+    if (item && canCurrentUserUseItem(item)) {
+      toggleItemSelection(card.dataset.itemId);
+    }
   });
 }
 /* Render Category Page */
@@ -291,6 +306,26 @@ function renderItems(items) {
       );
       const safeProductImage = escapeHtml(getProductImage(item.name) || "");
       const hasProductImage = Boolean(getProductImage(item.name));
+      const assignment = item.assignment || null;
+      const currentUser = getCurrentUser();
+      const currentUserId = currentUser
+        ? String(currentUser.id || currentUser.email).toLowerCase()
+        : "";
+      const assignedUserId = assignment
+        ? String(assignment.userId || assignment.email || "").toLowerCase()
+        : "";
+      const assignedToCurrentUser = Boolean(
+        assignedUserId && assignedUserId === currentUserId,
+      );
+      const assignedToOtherUser = Boolean(
+        assignedUserId && !assignedToCurrentUser,
+      );
+      const canUseAssignedItem = !assignedToOtherUser || isAdmin();
+      const assignmentLabel = assignedToOtherUser && !isAdmin()
+        ? t("item.assignmentLocked")
+        : assignedToCurrentUser
+          ? t("item.myself")
+          : assignment?.name || t("item.assignmentLock");
 
       return `
       <div class="swipeWrapper">
@@ -346,6 +381,7 @@ function renderItems(items) {
           data-item-name="${safeItemName}"
           data-item-id="${safeItemKey}"
           data-item-recurring="${item.recurrence && item.recurrence.enabled === true && item.recurrence.frequency !== "none" ? "true" : "false"}"
+          data-item-assigned="${assignedToOtherUser && !isAdmin() ? "true" : "false"}"
         >
           <div class="itemCardTopRow">
             <div class="itemTitleSection">
@@ -366,6 +402,7 @@ function renderItems(items) {
               }
             </div>
             <div class="itemActionButtons">
+              ${canUseAssignedItem ? `
               <button
                 class="modernActionButton favoriteActionButton ${
                   isFavorite ? "activeFavoriteButton" : ""
@@ -418,6 +455,21 @@ function renderItems(items) {
                     </button>
                   `
               }
+              ` : ""}
+              ${appState.activeTab === "lists" ? `
+                <button
+                  class="itemAssignmentButton ${assignment ? "itemAssigned" : ""}"
+                  type="button"
+                  data-item-action="assignment"
+                  aria-label="${assignment ? (assignedToOtherUser && !isAdmin() ? t("item.assignmentLocked") : t("item.assignmentManage")) : t("item.assignmentLock")}"
+                  title="${escapeHtml(assignmentLabel)}"
+                  ${assignedToOtherUser && !isAdmin() ? "disabled" : ""}
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    ${assignment ? '<rect x="5" y="10" width="14" height="11" rx="2"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path>' : '<rect x="5" y="10" width="14" height="11" rx="2"></rect><path d="M8 10V7a4 4 0 0 1 7-2"></path>'}
+                  </svg>
+                </button>
+              ` : ""}
             </div>
           </div>
           <div class="itemCardContent">
@@ -487,6 +539,142 @@ function renderItems(items) {
     `;
     })
     .join("");
+}
+
+/* Escape user-provided assignment labels before inserting them into HTML. */
+function escapeAssignmentText(value) {
+  return String(value ?? "").replace(/[&<>"']/g, function (character) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[character];
+  });
+}
+
+/* Return whether the current member owns an assigned item or has admin access. */
+function canCurrentUserUseItem(item) {
+  if (!item || !item.assignment) return true;
+  const member = getCurrentMember();
+  const currentId = member ? String(member.id || member.email).toLowerCase() : "";
+  const assignedId = String(item.assignment.userId || item.assignment.email || "").toLowerCase();
+  return currentId === assignedId || isAdmin();
+}
+
+/* Let members claim or release their own item, while admins choose any group member. */
+function manageItemAssignment(itemId) {
+  const category = getActiveCategory();
+  const item = category?.items.find((entry) => entry.id === itemId);
+  const member = getCurrentMember();
+  if (!item || !member || item.purchased || appState.activeTab !== "lists") return;
+  const members = appState.groupMembers?.[appState.activeGroup] || [];
+  const myId = String(member.id || member.email).toLowerCase();
+  const assignedId = item.assignment
+    ? String(item.assignment.userId || item.assignment.email || "").toLowerCase()
+    : "";
+
+  if (!isAdmin()) {
+    if (assignedId && assignedId !== myId) return;
+    if (assignedId === myId) {
+      item.assignment = null;
+      saveAppState();
+      renderFilteredItems();
+      showSnackbar(t("item.assignmentReleased"));
+      return;
+    }
+    // BACKEND TODO: Replace local storage with an atomic claim endpoint to prevent two devices claiming the same item.
+    item.assignment = {
+      userId: member.id || member.email,
+      email: member.email,
+      name: member.name || member.email,
+      assignedAt: new Date().toISOString(),
+    };
+    saveAppState();
+    renderFilteredItems();
+    showSnackbar(t("item.assignmentSelfAssigned"));
+    return;
+  }
+
+  document.getElementById("itemAssignmentDialog")?.remove();
+  const memberOptions = members.map(function (groupMember, index) {
+    const groupMemberId = String(groupMember.id || groupMember.email).toLowerCase();
+    const isSelf = groupMemberId === myId;
+    const isSelected = groupMemberId === assignedId;
+    const label = escapeAssignmentText(
+      isSelf ? t("item.myself") : groupMember.name || groupMember.email,
+    );
+    return `<button type="button" class="itemAssignmentMember" ${isSelected ? 'aria-current="true"' : ""} data-member-index="${index}"><span>${label}</span>${isSelected ? "✓" : ""}</button>`;
+  }).join("");
+
+  document.body.insertAdjacentHTML("beforeend", `
+    <div class="dialogOverlay itemAssignmentOverlay" id="itemAssignmentDialog" role="presentation">
+      <section class="appDialog itemAssignmentDialog" role="dialog" aria-modal="true" aria-labelledby="itemAssignmentTitle">
+        <h2 class="dialogTitle" id="itemAssignmentTitle">${t("item.assignmentTitle")}</h2>
+        <p class="dialogMessage">${escapeAssignmentText(item.name)}</p>
+        <div class="itemAssignmentMembers">${memberOptions}</div>
+        <div class="dialogActions">
+          ${assignedId ? `<button type="button" class="primaryButton" data-assignment-release="true">${t("item.assignmentRelease")}</button>` : ""}
+          <button type="button" class="secondaryButton" data-assignment-close="true">${t("common.cancel")}</button>
+        </div>
+      </section>
+    </div>
+  `);
+
+  const overlay = document.getElementById("itemAssignmentDialog");
+  overlay?.addEventListener("click", function (event) {
+    if (event.target === overlay || event.target.closest("[data-assignment-close]")) {
+      closeItemAssignmentDialog();
+      return;
+    }
+    if (event.target.closest("[data-assignment-release]")) {
+      releaseItemAssignment(itemId);
+      return;
+    }
+    const memberButton = event.target.closest("[data-member-index]");
+    if (memberButton) assignItemToMember(itemId, Number(memberButton.dataset.memberIndex));
+  });
+  overlay?.addEventListener("keydown", function (event) {
+    if (event.key === "Escape") closeItemAssignmentDialog();
+  });
+  overlay?.querySelector("[data-member-index]")?.focus();
+}
+
+/* Save the admin-selected member as the sole assignee of this item. */
+function assignItemToMember(itemId, memberIndex) {
+  if (!isAdmin()) return;
+  const category = getActiveCategory();
+  const item = category?.items.find((entry) => entry.id === itemId);
+  const member = (appState.groupMembers?.[appState.activeGroup] || [])[memberIndex];
+  if (!item || !member || item.purchased) return;
+  // BACKEND TODO: Persist admin assignment through the same atomic assignment API used for member self-claims.
+  item.assignment = {
+    userId: member.id || member.email,
+    email: member.email,
+    name: member.name || member.email,
+    assignedAt: new Date().toISOString(),
+  };
+  saveAppState();
+  closeItemAssignmentDialog();
+  renderFilteredItems();
+  const currentMemberId = String(getCurrentMember()?.id || getCurrentMember()?.email || "").toLowerCase();
+  const assignedMemberId = String(member.id || member.email).toLowerCase();
+  showSnackbar(t("item.assignmentAssigned", {
+    name: currentMemberId === assignedMemberId ? t("item.myself") : member.name || member.email,
+  }));
+}
+
+/* Release an assigned item for any group member to claim. */
+function releaseItemAssignment(itemId) {
+  const category = getActiveCategory();
+  const item = category?.items.find((entry) => entry.id === itemId);
+  if (!item?.assignment || (!isAdmin() && !canCurrentUserUseItem(item))) return;
+  // BACKEND TODO: Release the claim through the server so every group member sees the unlock immediately.
+  item.assignment = null;
+  saveAppState();
+  closeItemAssignmentDialog();
+  renderFilteredItems();
+  showSnackbar(t("item.assignmentReleased"));
+}
+
+/* Close the item assignment chooser. */
+function closeItemAssignmentDialog() {
+  document.getElementById("itemAssignmentDialog")?.remove();
 }
 /* Initialize Tabs */
 function initializeTabs() {

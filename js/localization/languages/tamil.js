@@ -509,6 +509,15 @@ registerLanguage("ta", {
   },
   // Labels and validation messages for shopping items and purchases.
   item: {
+    assignmentLock: "பொருளை எடுத்துக்கொள்",
+    assignmentLocked: "இந்தப் பொருள் ஒதுக்கப்பட்டுள்ளது",
+    assignmentManage: "ஒதுக்கீட்டை நிர்வகி",
+    assignmentTitle: "பொருளை ஒதுக்கவும்",
+    myself: "நான்",
+    assignmentRelease: "பொருளை விடுவி",
+    assignmentReleased: "பொருள் அனைவருக்கும் விடுவிக்கப்பட்டது",
+    assignmentSelfAssigned: "பொருள் உங்களுக்கு ஒதுக்கப்பட்டது",
+    assignmentAssigned: "{{name}}க்கு பொருள் ஒதுக்கப்பட்டது",
     actualPricePaid: "செலுத்திய உண்மையான விலை",
     addItem: "பொருளைச் சேர்க்கவும்",
     addMoreQuantity: "மேலும் அளவைச் சேர்க்கவும்",
