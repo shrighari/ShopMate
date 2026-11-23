@@ -207,6 +207,7 @@ function saveEditedBudget(categoryName) {
   }
   appState.budgets.categoryBudgets[activeGroup][categoryName].monthlyLimit =
     newLimit;
+  updateCurrentBudgetPeriodSnapshot(activeGroup);
   saveAppState();
   showToast(t("budget.budgetUpdated"));
   closeBottomSheet();
@@ -215,6 +216,7 @@ function saveEditedBudget(categoryName) {
 /* Get Budget Summary - Calculates the budget summary for the selected group. */
 function getBudgetSummary(groupName) {
   const budget = appState.budgets.groupBudgets?.[groupName] || {};
+  const periodType = getBudgetPeriodType(groupName);
   const limit = budget.monthlyLimit ?? 0;
   const spent = calculateGroupBudget(groupName);
   const remaining = Math.max(limit - spent, 0);
@@ -222,25 +224,29 @@ function getBudgetSummary(groupName) {
     limit === 0 ? 0 : Math.min(Math.round((spent / limit) * 100), 100);
   const percent = limit === 0 ? 0 : Math.round((spent / limit) * 100);
   const categories = appState.groups?.[groupName] || [];
+  const currentRange = getBudgetPeriodRange(new Date(), periodType);
   let highestCategory = "No Spending Yet";
   let highestSpent = 0;
   categories.forEach(function (category) {
-    let total = 0;
-    category.items.forEach(function (item) {
-      total += getItemSpentAmount(item);
-    });
+    const range = getBudgetPeriodRange(new Date(), periodType);
+    const total = calculateCategoryBudgetSpent(groupName, category.name, range.start, range.end);
     if (total > highestSpent) {
       highestSpent = total;
       highestCategory = category.name;
     }
   });
   const purchasedItems = categories.reduce(function (total, category) {
-    return (
-      total +
-      category.items.filter(function (item) {
-        return item.purchased;
-      }).length
-    );
+    return total + category.items.reduce(function (categoryTotal, item) {
+      const events = Array.isArray(item.purchaseEvents) && item.purchaseEvents.length
+        ? item.purchaseEvents
+        : item.purchased && item.purchaseDate
+          ? [item]
+          : [];
+      return categoryTotal + events.filter(function (event) {
+        const date = event.purchaseDate ? new Date(event.purchaseDate) : null;
+        return date && Number.isFinite(date.getTime()) && date >= currentRange.start && date < currentRange.end;
+      }).length;
+    }, 0);
   }, 0);
   return {
     limit,
@@ -251,24 +257,24 @@ function getBudgetSummary(groupName) {
     highestCategory,
     purchasedItems,
     savings: remaining,
+    periodType,
   };
 }
 /* Get Budget Insights - Returns the budget health and recommendation based on spending. */
-function getBudgetInsights(percent) {
+function getBudgetInsights(percent, periodType) {
   let health = "Healthy";
-  let recommendation = "Great job! Your spending is under control.";
+  let recommendation = t("dashboard.budgetInsightHealthy");
   if (percent >= 50) {
     health = "Moderate";
-    recommendation = "Keep monitoring your spending.";
+    recommendation = t("dashboard.budgetInsightModerate");
   }
   if (percent >= 80) {
     health = "Warning";
-    recommendation = "You are approaching your monthly budget.";
+    recommendation = t(periodType === "weekly" ? "dashboard.budgetInsightWeeklyWarning" : "dashboard.budgetInsightMonthlyWarning");
   }
   if (percent >= 100) {
     health = "Over Budget";
-    recommendation =
-      "Budget exceeded. Consider reducing non-essential purchases.";
+    recommendation = t("dashboard.budgetInsightExceeded");
   }
   return {
     health,
@@ -296,14 +302,17 @@ function renderBudgetAnalysis() {
     return;
   }
   const budgetSummary = getBudgetSummary(activeGroup);
-  const budgetInsights = getBudgetInsights(budgetSummary.percent);
+  scheduleBudgetCycleRefresh(function () {
+    renderBudgetAnalysis();
+  }, activeGroup);
+  const budgetInsights = getBudgetInsights(budgetSummary.percent, budgetSummary.periodType);
   container.innerHTML = `
     <div class="budgetAnalysisCard">
       <h2>
         ${activeGroup}
       </h2>
       <p class="budgetSubtitle">
-        Monthly Budget Analysis
+        ${t(budgetSummary.periodType === "weekly" ? "dashboard.weeklyBudgetAnalysis" : "dashboard.monthlyBudgetAnalysis")}
       </p>
       <div class="analysisValue">
         <span>Budget</span>
@@ -378,8 +387,8 @@ function renderBudgetAnalysis() {
       </p>
     </div>
     <div class="budgetCategorySectionHeader">
-      <h3>Monthly Category Budgets</h3>
-      <p>Track spending and limits for each category.</p>
+      <h3>${t(budgetSummary.periodType === "weekly" ? "dashboard.weeklyCategoryBudgets" : "dashboard.monthlyCategoryBudgets")}</h3>
+      <p>${t("dashboard.categoryBudgetsPeriodDescription")}</p>
     </div>
     <div id="categoryBudgetContainer"></div>
   `;
@@ -394,6 +403,7 @@ function renderCategoryBudgetCards() {
   const activeGroup = budgetDisplayGroup || appState.activeGroup;
 
   const categories = appState.groups?.[activeGroup] || [];
+  const periodType = getBudgetPeriodType(activeGroup);
   if (!container) {
     return;
   }
@@ -412,11 +422,12 @@ function renderCategoryBudgetCards() {
     const budget =
       appState.budgets.categoryBudgets?.[activeGroup]?.[category.name] || {};
     const limit = budget.monthlyLimit ?? 0;
+    const range = getBudgetPeriodRange(new Date(), periodType);
     let spent = 0;
     let highestItem = "";
     let highestPrice = 0;
     category.items.forEach(function (item) {
-      const itemSpent = getItemSpentAmount(item);
+      const itemSpent = calculateItemSpendForPeriod(item, range.start, range.end);
       spent += itemSpent;
       if (itemSpent > highestPrice) {
         highestPrice = itemSpent;

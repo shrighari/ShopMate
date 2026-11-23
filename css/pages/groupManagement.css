@@ -102,6 +102,40 @@
   padding: 18px 0;
   text-align: center;
 }
+/* Keep admin budget reset and report controls grouped within each group accordion. */
+.groupBudgetTools {
+  display: grid;
+  gap: var(--spacingSmall);
+  margin: var(--spacingMedium) 0;
+  padding: var(--spacingMedium);
+  border: 1px solid var(--borderColor);
+  border-radius: var(--radiusLarge);
+  background: var(--cardColor);
+  background: color-mix(in srgb, var(--cardColor) 78%, transparent);
+}
+.groupBudgetTools .groupDivider {
+  margin: 0 0 var(--spacingXSmall);
+}
+.groupBudgetTools .groupSectionTitle,
+.groupBudgetTools .formField {
+  margin: 0;
+}
+.groupBudgetTools .bottomSheetInput {
+  width: 100%;
+}
+.groupBudgetTools .primaryButton,
+.groupBudgetTools .secondaryButton {
+  width: 100%;
+}
+.groupBudgetHelpText {
+  margin: var(--spacingXSmall) 0 0;
+  color: var(--mutedTextColor);
+  font-size: var(--fontSizeCaption);
+  line-height: 1.45;
+}
+.groupBudgetExportField {
+  margin-top: var(--spacingSmall) !important;
+}
 /* Styles the empty state title component and its layout. */
 .emptyStateTitle {
   font-weight: 600;

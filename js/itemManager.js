@@ -1036,8 +1036,8 @@ function confirmPurchase(itemId) {
   } else {
     item.purchaseDate = null;
   }
-  updateBudgetTracking(currentCategory.name, actualPrice);
-  calculateGroupBudget();
+  updateBudgetTracking(currentCategory.name);
+  calculateGroupBudget(appState.activeGroup);
   saveAppState();
   closeBottomSheet();
   renderFilteredItems();
@@ -1068,17 +1068,26 @@ function confirmPurchase(itemId) {
   );
 }
 /* Update Budget Tracking */
-function updateBudgetTracking(categoryName, amount) {
-  if (!appState.budgets) {
+function updateBudgetTracking(categoryName) {
+  const groupName = appState.activeGroup;
+  if (!appState.budgets || !groupName) {
     return;
   }
-  /* Update Group Budget */
-  const categoryBudget = appState.budgets.categoryBudgets[categoryName];
+  /* Update category spending from dated purchase events within the active cycle. */
+  const categoryBudget = appState.budgets.categoryBudgets?.[groupName]?.[categoryName];
   if (categoryBudget) {
-    /* Update Category Budget */
-    categoryBudget.spent += amount;
+    categoryBudget.spent = calculateCategoryBudgetSpent(groupName, categoryName);
+    const currentPeriodKey = getBudgetPeriodKey(
+      new Date(),
+      getBudgetPeriodType(groupName),
+    );
+    if (categoryBudget.overspendNotifiedPeriod !== currentPeriodKey) {
+      categoryBudget.overspendNotified = false;
+      categoryBudget.overspendNotifiedPeriod = currentPeriodKey;
+    }
     /* Overspend Check */
     if (
+      Number(categoryBudget.monthlyLimit) > 0 &&
       categoryBudget.spent > categoryBudget.monthlyLimit &&
       !categoryBudget.overspendNotified
     ) {

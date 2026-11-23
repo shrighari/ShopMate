@@ -83,8 +83,7 @@
   opacity: 1;
   cursor: default;
 }
-.itemAssignmentButton:focus-visible,
-.itemAssignmentMember:focus-visible {
+.itemAssignmentButton:focus-visible {
   outline: 3px solid var(--primaryColor);
   outline-offset: 2px;
 }
@@ -109,31 +108,8 @@
   margin-bottom: 12px;
   overflow-wrap: anywhere;
 }
-.itemAssignmentMembers {
-  display: grid;
-  gap: 8px;
+.itemAssignmentMemberField {
   margin-bottom: 18px;
-}
-.itemAssignmentMember {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  width: 100%;
-  min-height: 48px;
-  padding: 10px 14px;
-  border: 1px solid var(--borderColor);
-  border-radius: var(--radiusMedium);
-  background: color-mix(in srgb, var(--cardColor) 74%, transparent);
-  color: var(--textPrimary);
-  font: inherit;
-  text-align: left;
-  overflow-wrap: anywhere;
-  cursor: pointer;
-}
-.itemAssignmentMember[aria-current="true"] {
-  border-color: var(--primaryColor);
-  color: var(--primaryColor);
 }
 .itemAssignmentDialog .dialogActions {
   flex-wrap: wrap;

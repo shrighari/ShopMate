@@ -13,6 +13,7 @@ function initializeGroupManagement() {
     if (container && !container.dataset.safeGroupActionsBound) {
       container.dataset.safeGroupActionsBound = "true";
       container.addEventListener("click", handleGroupManagementAction);
+      container.addEventListener("change", handleGroupManagementChange);
     }
   });
   renderGroupAccordion();
@@ -57,7 +58,42 @@ function handleGroupManagementAction(event) {
       appState.activeGroup = groupName;
       openRemoveMemberDialog(memberId);
       break;
+    case "save-budget-period":
+      saveGroupBudgetPeriod(groupName, actionElement);
+      break;
+    case "export-budget-pdf":
+      exportBudgetPeriodPdf(groupName, actionElement);
+      break;
   }
+}
+
+/* Switch the report picker between calendar months and Monday-based ISO weeks. */
+function handleGroupManagementChange(event) {
+  const periodSelect = event.target.closest("[data-budget-period-select]");
+  const tools = (periodSelect || event.target.closest("[data-budget-report-period]"))?.closest(".groupBudgetTools");
+  if (!tools) return;
+  const reportInput = tools.querySelector("[data-budget-report-period]");
+  const currentType = tools.querySelector("[data-budget-period-select]")?.value || "monthly";
+  if (periodSelect && reportInput) {
+    reportInput.type = "date";
+    reportInput.value = getBudgetPeriodInputValue(new Date());
+  }
+  updateBudgetReportPeriodPreview(tools, currentType);
+}
+
+/* Show the complete week or month represented by the selected date. */
+function updateBudgetReportPeriodPreview(tools, periodType) {
+  const input = tools?.querySelector("[data-budget-report-period]");
+  const preview = tools?.querySelector("[data-budget-period-preview]");
+  const range = getBudgetPeriodRangeFromInput(input?.value, periodType);
+  if (!preview || !range) return;
+  if (periodType === "monthly") {
+    preview.textContent = range.start.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+    return;
+  }
+  const lastDate = new Date(range.end);
+  lastDate.setDate(lastDate.getDate() - 1);
+  preview.textContent = `${range.start.toLocaleDateString()} – ${lastDate.toLocaleDateString()}`;
 }
 /* Render Group Accordion */
 function renderGroupAccordion() {
@@ -216,6 +252,7 @@ function renderGroupAccordion() {
                   })
                   .join("")
           }
+          ${canManageBudget(groupName) ? renderGroupBudgetTools(groupName) : ""}
           ${
             canManageGroup(groupName)
               ? `<button
@@ -238,6 +275,124 @@ function renderGroupAccordion() {
       </div>
     `;
   });
+}
+
+/* Render admin-only budget-cycle and historical PDF export controls for this group. */
+function renderGroupBudgetTools(groupName) {
+  const periodType = getBudgetPeriodType(groupName);
+  ensureBudgetPeriodSnapshot(groupName, periodType);
+  const budget = appState.budgets?.groupBudgets?.[groupName] || {};
+  const range = getBudgetPeriodRange(new Date(), periodType);
+  const lastDate = new Date(range.end);
+  lastDate.setDate(lastDate.getDate() - 1);
+  const currentPeriodLabel = periodType === "monthly"
+    ? range.start.toLocaleDateString(undefined, { month: "long", year: "numeric" })
+    : `${range.start.toLocaleDateString()} – ${lastDate.toLocaleDateString()}`;
+  return `
+    <section class="groupBudgetTools" aria-label="${t("groupManagement.budgetPeriodTitle")}">
+      <hr class="groupDivider">
+      <h4 class="groupSectionTitle">${t("groupManagement.budgetPeriodTitle")}</h4>
+      <div class="formField">
+        <label class="formLabel" for="budgetPeriod-${escapeHtml(groupName)}">${t("groupManagement.resetPeriod")}</label>
+        <select class="bottomSheetInput" id="budgetPeriod-${escapeHtml(groupName)}" data-budget-period-select data-split-select>
+          <option value="monthly" ${periodType === "monthly" ? "selected" : ""}>${t("item.monthly")}</option>
+          <option value="weekly" ${periodType === "weekly" ? "selected" : ""}>${t("item.weekly")}</option>
+        </select>
+        <p class="groupBudgetHelpText">${t("groupManagement.budgetResetHelp")}</p>
+      </div>
+      <button class="primaryButton groupBudgetSaveButton" type="button" data-group-action="save-budget-period" data-group-name="${escapeHtml(groupName)}">${t("common.save")}</button>
+      <div class="formField groupBudgetExportField">
+        <label class="formLabel">${t("groupManagement.choosePeriodToExport")}</label>
+        <input class="bottomSheetInput" type="date" max="${getBudgetPeriodInputValue(new Date())}" value="${getBudgetPeriodInputValue(new Date())}" data-budget-report-period>
+        <p class="groupBudgetHelpText" data-budget-period-preview>${currentPeriodLabel}</p>
+      </div>
+      <button class="secondaryButton groupBudgetExportButton" type="button" data-group-action="export-budget-pdf" data-group-name="${escapeHtml(groupName)}">${t("groupManagement.exportBudgetPdf")}</button>
+      <p class="groupBudgetHelpText">${t("groupManagement.pdfShareHelp")}</p>
+    </section>
+  `;
+}
+
+/* Save a group's weekly or monthly cycle and begin recording its period limits. */
+function saveGroupBudgetPeriod(groupName, actionElement) {
+  if (!canManageBudget(groupName)) return;
+  const tools = actionElement.closest(".groupBudgetTools");
+  const periodType = tools?.querySelector("[data-budget-period-select]")?.value;
+  if (periodType !== "weekly" && periodType !== "monthly") return;
+  if (!appState.budgets.groupBudgets) appState.budgets.groupBudgets = {};
+  if (!appState.budgets.groupBudgets[groupName]) {
+    appState.budgets.groupBudgets[groupName] = { monthlyLimit: null };
+  }
+  appState.budgets.groupBudgets[groupName].periodType = periodType;
+  // BACKEND TODO: Persist this cadence and enforce the same calendar boundaries when budget data moves to SQL.
+  updateCurrentBudgetPeriodSnapshot(groupName);
+  saveAppState();
+  showToast(t("groupManagement.budgetPeriodSaved"));
+}
+
+/* Build a period-specific budget report and open the device print flow to save/share it as PDF. */
+function exportBudgetPeriodPdf(groupName, actionElement) {
+  if (!canManageBudget(groupName)) return;
+  const budget = appState.budgets.groupBudgets?.[groupName] || {};
+  const periodType = budget.periodType === "weekly" ? "weekly" : "monthly";
+  const tools = actionElement.closest(".groupBudgetTools");
+  const input = tools?.querySelector("[data-budget-report-period]");
+  const range = getBudgetPeriodRangeFromInput(input?.value, periodType);
+  if (!range) {
+    showToast(t("groupManagement.chooseValidReportPeriod"));
+    return;
+  }
+  const periodKey = getBudgetPeriodKey(range.start, periodType);
+  const currentRange = getBudgetPeriodRange(new Date(), periodType);
+  if (range.start > currentRange.start) {
+    showToast(t("groupManagement.chooseValidReportPeriod"));
+    return;
+  }
+  const snapshot = budget.periodSnapshots?.[periodKey] ||
+    (periodKey === getBudgetPeriodKey(new Date(), periodType)
+      ? ensureBudgetPeriodSnapshot(groupName, periodType)
+      : null);
+  const groupSpent = calculateGroupBudget(groupName, range.start, range.end);
+  const groupLimit = snapshot?.limit ?? null;
+  const groupHasLimit = groupLimit !== null && Number(groupLimit) > 0;
+  const groupRemaining = groupHasLimit ? Math.max(Number(groupLimit) - groupSpent, 0) : null;
+  const categories = appState.groups?.[groupName] || [];
+  const categoryRows = categories.map(function (category) {
+    const spent = calculateCategoryBudgetSpent(groupName, category.name, range.start, range.end);
+    const categoryLimit = snapshot && Object.prototype.hasOwnProperty.call(snapshot.categoryLimits || {}, category.name)
+      ? snapshot.categoryLimits[category.name]
+      : null;
+    const remaining = categoryLimit === null || categoryLimit === undefined || Number(categoryLimit) <= 0
+      ? null
+      : Math.max(Number(categoryLimit) - spent, 0);
+    return { name: category.name, spent, limit: categoryLimit, remaining };
+  });
+  const lastDate = new Date(range.end);
+  lastDate.setDate(lastDate.getDate() - 1);
+  const periodLabel = periodType === "monthly"
+    ? range.start.toLocaleDateString(undefined, { month: "long", year: "numeric" })
+    : `${range.start.toLocaleDateString()} – ${lastDate.toLocaleDateString()}`;
+  const money = (amount) => `${getCurrencySymbol()} ${Number(amount).toLocaleString()}`;
+  const notRecorded = t("groupManagement.budgetLimitNotRecorded");
+  const notSet = t("dashboard.notSet");
+  // The browser print flow keeps all app languages and device fonts intact, then lets users save/share the PDF.
+  const reportWindow = window.open("", "_blank");
+  if (!reportWindow) {
+    showToast(t("groupManagement.allowReportPopup"));
+    return;
+  }
+  const rows = categoryRows.map(function (row) {
+    const limitLabel = !snapshot
+      ? notRecorded
+      : row.limit === null || row.limit === undefined || Number(row.limit) <= 0
+        ? notSet
+        : money(row.limit);
+    return `<tr><td>${escapeHtml(row.name)}</td><td>${escapeHtml(limitLabel)}</td><td>${money(row.spent)}</td><td>${row.remaining === null ? "—" : money(row.remaining)}</td></tr>`;
+  }).join("");
+  reportWindow.document.open();
+  reportWindow.document.write(`<!doctype html><html lang="${escapeHtml(getCurrentLanguageCode())}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(t("groupManagement.budgetReportTitle"))}</title><style>
+    *{box-sizing:border-box}body{margin:0;padding:32px;color:#172b3c;font:15px/1.5 Arial,sans-serif;background:#fff}.report{max-width:850px;margin:auto}.brand{color:#087d9e;font-size:14px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}.report h1{margin:8px 0 4px;font-size:28px}.period{margin:0 0 24px;color:#596b7c}.summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:24px}.metric{padding:16px;border:1px solid #d9e2e9;border-radius:14px;background:#f3f8fa}.metric span{display:block;color:#64748b;font-size:13px}.metric strong{display:block;margin-top:4px;font-size:19px}table{width:100%;border-collapse:collapse}th,td{padding:11px 8px;border-bottom:1px solid #d9e2e9;text-align:left;overflow-wrap:anywhere}th{color:#496174;font-size:12px;text-transform:uppercase}.notice{margin-top:18px;color:#64748b;font-size:12px}@media(max-width:540px){body{padding:20px 14px}.summary{grid-template-columns:1fr}.report h1{font-size:24px}}@media print{body{padding:0}.metric{break-inside:avoid}tr{break-inside:avoid}}
+    </style></head><body><main class="report"><div class="brand">ShopMate</div><h1>${escapeHtml(t("groupManagement.budgetReportTitle"))}</h1><p class="period">${escapeHtml(groupName)} · ${escapeHtml(periodLabel)}</p><section class="summary"><div class="metric"><span>${escapeHtml(t("dashboard.allocated"))}</span><strong>${!snapshot ? escapeHtml(notRecorded) : groupHasLimit ? money(groupLimit) : escapeHtml(t("dashboard.unlimited"))}</strong></div><div class="metric"><span>${escapeHtml(t("dashboard.spent"))}</span><strong>${money(groupSpent)}</strong></div><div class="metric"><span>${escapeHtml(t("dashboard.remaining"))}</span><strong>${groupRemaining === null ? "—" : money(groupRemaining)}</strong></div></section><table><thead><tr><th>${escapeHtml(t("category.category"))}</th><th>${escapeHtml(t("dashboard.budget"))}</th><th>${escapeHtml(t("dashboard.spent"))}</th><th>${escapeHtml(t("dashboard.remaining"))}</th></tr></thead><tbody>${rows}</tbody></table>${snapshot ? "" : `<p class="notice">${escapeHtml(notRecorded)}</p>`}</main><script>window.addEventListener('load',function(){setTimeout(function(){window.print()},300)});</script></body></html>`);
+  reportWindow.document.close();
 }
 /* Toggle Group Accordion */
 function toggleGroupAccordion(header) {

@@ -592,22 +592,32 @@ function manageItemAssignment(itemId) {
   }
 
   document.getElementById("itemAssignmentDialog")?.remove();
+  const assignedMemberIndex = members.findIndex(function (groupMember) {
+    return String(groupMember.id || groupMember.email).toLowerCase() === assignedId;
+  });
   const memberOptions = members.map(function (groupMember, index) {
     const groupMemberId = String(groupMember.id || groupMember.email).toLowerCase();
     const isSelf = groupMemberId === myId;
-    const isSelected = groupMemberId === assignedId;
+    const isSelected = index === assignedMemberIndex;
     const label = escapeAssignmentText(
       isSelf ? t("item.myself") : groupMember.name || groupMember.email,
     );
-    return `<button type="button" class="itemAssignmentMember" ${isSelected ? 'aria-current="true"' : ""} data-member-index="${index}"><span>${label}</span>${isSelected ? "✓" : ""}</button>`;
+    return `<option value="${index}" ${isSelected ? "selected" : ""}>${label}</option>`;
   }).join("");
+  const showMemberPlaceholder = assignedMemberIndex === -1;
 
   document.body.insertAdjacentHTML("beforeend", `
     <div class="dialogOverlay itemAssignmentOverlay" id="itemAssignmentDialog" role="presentation">
       <section class="appDialog itemAssignmentDialog" role="dialog" aria-modal="true" aria-labelledby="itemAssignmentTitle">
         <h2 class="dialogTitle" id="itemAssignmentTitle">${t("item.assignmentTitle")}</h2>
         <p class="dialogMessage">${escapeAssignmentText(item.name)}</p>
-        <div class="itemAssignmentMembers">${memberOptions}</div>
+        <div class="formField itemAssignmentMemberField">
+          <label class="formLabel" for="itemAssignmentMemberSelect">${t("groupManagement.members")}</label>
+          <select id="itemAssignmentMemberSelect" class="bottomSheetInput" data-assignment-member-select data-split-select>
+            ${showMemberPlaceholder ? `<option value="" selected disabled>${t("item.assignmentChooseMember")}</option>` : ""}
+            ${memberOptions}
+          </select>
+        </div>
         <div class="dialogActions">
           ${assignedId ? `<button type="button" class="primaryButton" data-assignment-release="true">${t("item.assignmentRelease")}</button>` : ""}
           <button type="button" class="secondaryButton" data-assignment-close="true">${t("common.cancel")}</button>
@@ -617,6 +627,9 @@ function manageItemAssignment(itemId) {
   `);
 
   const overlay = document.getElementById("itemAssignmentDialog");
+  if (typeof initializeSplitSelects === "function") {
+    initializeSplitSelects(overlay);
+  }
   overlay?.addEventListener("click", function (event) {
     if (event.target === overlay || event.target.closest("[data-assignment-close]")) {
       closeItemAssignmentDialog();
@@ -626,13 +639,17 @@ function manageItemAssignment(itemId) {
       releaseItemAssignment(itemId);
       return;
     }
-    const memberButton = event.target.closest("[data-member-index]");
-    if (memberButton) assignItemToMember(itemId, Number(memberButton.dataset.memberIndex));
+  });
+  overlay?.addEventListener("change", function (event) {
+    const memberSelect = event.target.closest("[data-assignment-member-select]");
+    if (memberSelect && memberSelect.value !== "") {
+      assignItemToMember(itemId, Number(memberSelect.value));
+    }
   });
   overlay?.addEventListener("keydown", function (event) {
     if (event.key === "Escape") closeItemAssignmentDialog();
   });
-  overlay?.querySelector("[data-member-index]")?.focus();
+  overlay?.querySelector(".splitSelectValueButton")?.focus();
 }
 
 /* Save the admin-selected member as the sole assignee of this item. */

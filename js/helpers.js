@@ -42,6 +42,10 @@
  * └── canManageGroup()
  *
  * Budget Helpers
+ * ├── getBudgetPeriodType()
+ * ├── getBudgetPeriodRange()
+ * ├── ensureBudgetPeriodSnapshot()
+ * ├── calculateCategoryBudgetSpent()
  * └── calculateGroupBudget()
  *
  * Dialog Helpers
@@ -588,22 +592,178 @@ function getItemSpentAmount(item) {
   const estimatedPrice = Number(item.estimatedPrice);
   return Number.isFinite(estimatedPrice) ? estimatedPrice : 0;
 }
-/* Calculate Group Budget - Calculates the total amount spent for the specified shopping group. */
-function calculateGroupBudget(groupName) {
+
+/* Read the group's saved weekly or monthly budget cycle, defaulting older groups to monthly. */
+function getBudgetPeriodType(groupName = appState.activeGroup) {
+  return appState.budgets?.groupBudgets?.[groupName]?.periodType === "weekly"
+    ? "weekly"
+    : "monthly";
+}
+
+/* Format a local calendar date as YYYY-MM-DD for stable budget period keys. */
+function formatBudgetDateKey(date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+/* Return local start-inclusive and end-exclusive dates for a weekly or monthly budget cycle. */
+function getBudgetPeriodRange(date = new Date(), periodType = getBudgetPeriodType()) {
+  const start = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  let end;
+  if (periodType === "weekly") {
+    start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
+    end = new Date(start);
+    end.setDate(end.getDate() + 7);
+  } else {
+    start.setDate(1);
+    end = new Date(start.getFullYear(), start.getMonth() + 1, 1);
+  }
+  return { start, end };
+}
+
+/* Generate a stable key for a budget cycle based on its frequency and local start date. */
+function getBudgetPeriodKey(date = new Date(), periodType = getBudgetPeriodType()) {
+  const { start } = getBudgetPeriodRange(date, periodType);
+  return `${periodType}:${formatBudgetDateKey(start)}`;
+}
+
+/* Convert an admin-selected month or ISO week into the dates used for spend calculations. */
+function getBudgetPeriodRangeFromInput(value, periodType) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value || "");
+  if (!match) return null;
+  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  if (formatBudgetDateKey(date) !== value) return null;
+  return getBudgetPeriodRange(date, periodType);
+}
+
+/* Format a local date for the cross-device native date picker used to choose a reporting period. */
+function getBudgetPeriodInputValue(date = new Date()) {
+  return formatBudgetDateKey(date);
+}
+
+/* Refresh an open budget screen at the next cycle boundary, even if the user leaves it open. */
+function scheduleBudgetCycleRefresh(callback, groupName) {
+  if (window.shopMateBudgetCycleTimer) {
+    clearTimeout(window.shopMateBudgetCycleTimer);
+  }
+  const range = getBudgetPeriodRange(new Date(), getBudgetPeriodType(groupName));
+  const delay = Math.max(1, Math.min(range.end.getTime() - Date.now() + 100, 2147483647));
+  window.shopMateBudgetCycleTimer = setTimeout(function () {
+    callback();
+  }, delay);
+}
+
+/* Preserve the budget amounts that applied to each reporting period for future exports. */
+function ensureBudgetPeriodSnapshot(groupName, periodType = getBudgetPeriodType(groupName)) {
+  const groupBudgets = appState.budgets?.groupBudgets;
+  if (!groupBudgets || !groupName) return null;
+  const budget = groupBudgets[groupName] || (groupBudgets[groupName] = { monthlyLimit: null });
+  if (!budget.periodSnapshots || typeof budget.periodSnapshots !== "object") budget.periodSnapshots = {};
+  const currentDate = new Date();
+  const currentKey = getBudgetPeriodKey(currentDate, periodType);
+  let changed = false;
+  const periodStart = getBudgetPeriodRange(currentDate, periodType).start;
+  const history = Object.entries(budget.periodSnapshots)
+    .map(function ([key, record]) {
+      const datePart = key.slice(key.indexOf(":") + 1);
+      const [year, month, day] = datePart.split("-").map(Number);
+      return { key, record, start: new Date(year, month - 1, day) };
+    })
+    .filter((entry) => entry.record && entry.record.periodType === periodType && entry.start < periodStart)
+    .sort((left, right) => right.start - left.start);
+
+  if (!budget.periodSnapshots[currentKey]) {
+    const prior = history[0]?.record;
+    budget.periodSnapshots[currentKey] = {
+      periodType,
+      limit: prior ? prior.limit : (budget.monthlyLimit ?? null),
+      categoryLimits: prior
+        ? { ...prior.categoryLimits }
+        : Object.fromEntries(Object.entries(appState.budgets.categoryBudgets?.[groupName] || {}).map(([name, value]) => [name, value.monthlyLimit ?? null])),
+      capturedAt: new Date().toISOString(),
+    };
+    changed = true;
+  }
+
+  if (history.length && periodType === history[0].record.periodType) {
+    const previous = history[0];
+    let nextStart = getBudgetPeriodRange(previous.start, periodType).end;
+    while (nextStart < periodStart) {
+      const missingKey = `${periodType}:${formatBudgetDateKey(nextStart)}`;
+      if (!budget.periodSnapshots[missingKey]) {
+        budget.periodSnapshots[missingKey] = {
+          periodType,
+          limit: previous.record.limit,
+          categoryLimits: { ...previous.record.categoryLimits },
+          capturedAt: previous.record.capturedAt,
+        };
+        changed = true;
+      }
+      nextStart = getBudgetPeriodRange(nextStart, periodType).end;
+    }
+  }
+
+  if (changed) saveAppState();
+  return budget.periodSnapshots[currentKey];
+}
+
+/* Update the current period archive after an admin changes group or category budget limits. */
+function updateCurrentBudgetPeriodSnapshot(groupName = appState.activeGroup) {
+  const budget = appState.budgets?.groupBudgets?.[groupName];
+  if (!budget) return;
+  const periodType = getBudgetPeriodType(groupName);
+  const key = getBudgetPeriodKey(new Date(), periodType);
+  const snapshot = ensureBudgetPeriodSnapshot(groupName, periodType);
+  if (!snapshot) return;
+  snapshot.limit = budget.monthlyLimit ?? null;
+  snapshot.categoryLimits = Object.fromEntries(
+    Object.entries(appState.budgets.categoryBudgets?.[groupName] || {}).map(
+      ([name, value]) => [name, value.monthlyLimit ?? null],
+    ),
+  );
+  snapshot.capturedAt = new Date().toISOString();
+  budget.periodSnapshots[key] = snapshot;
+  saveAppState();
+}
+
+/* Sum purchase records whose saved purchase dates fall inside the selected budget period. */
+function calculateItemSpendForPeriod(item, start, end) {
+  if (!item) return 0;
+  const records = Array.isArray(item.purchaseEvents) && item.purchaseEvents.length
+    ? item.purchaseEvents
+    : item.purchased && item.purchaseDate
+      ? [item]
+      : [];
+  return records.reduce(function (total, record) {
+    if (!record.purchaseDate) return total;
+    const purchaseDate = new Date(record.purchaseDate);
+    if (!Number.isFinite(purchaseDate.getTime()) || purchaseDate < start || purchaseDate >= end) return total;
+    const rawAmount = record.actualPrice ?? (records.length === 1 ? getItemSpentAmount(item) : 0);
+    const amount = Number(rawAmount);
+    return total + (Number.isFinite(amount) ? amount : 0);
+  }, 0);
+}
+
+/* Calculate a category's spend for the active cycle or an explicitly selected report period. */
+function calculateCategoryBudgetSpent(groupName, categoryName, start, end) {
+  const category = (appState.groups?.[groupName] || []).find((entry) => entry.name === categoryName);
+  if (!category || !Array.isArray(category.items)) return 0;
+  const range = start && end ? { start, end } : getBudgetPeriodRange(new Date(), getBudgetPeriodType(groupName));
+  if (!start && !end) ensureBudgetPeriodSnapshot(groupName);
+  return category.items.reduce((total, item) => total + calculateItemSpendForPeriod(item, range.start, range.end), 0);
+}
+
+/* Calculate the group's spend for the active cycle or an explicitly selected report period. */
+function calculateGroupBudget(groupName, start, end) {
   if (!groupName) {
     return 0;
   }
-  let spent = 0;
   const categories = appState.groups?.[groupName] || [];
-  categories.forEach(function (category) {
-    if (!Array.isArray(category.items)) {
-      return;
-    }
-    category.items.forEach(function (item) {
-      spent += getItemSpentAmount(item);
-    });
-  });
-  return spent;
+  const range = start && end ? { start, end } : getBudgetPeriodRange(new Date(), getBudgetPeriodType(groupName));
+  if (!start && !end) ensureBudgetPeriodSnapshot(groupName);
+  return categories.reduce(function (spent, category) {
+    if (!Array.isArray(category.items)) return spent;
+    return spent + category.items.reduce((categorySpent, item) => categorySpent + calculateItemSpendForPeriod(item, range.start, range.end), 0);
+  }, 0);
 }
 /* Show Dialog - Displays a simple information dialog with an optional confirmation callback. */
 function showDialog(title, message, onConfirm = null) {

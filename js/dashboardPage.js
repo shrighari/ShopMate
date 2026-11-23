@@ -100,10 +100,13 @@ function renderCategories() {
     const categoryBudget =
       appState.budgets.categoryBudgets?.[appState.activeGroup]?.[category.name]
         ?.monthlyLimit ?? 0;
-    let categorySpent = 0;
-    category.items.forEach(function (item) {
-      categorySpent += getItemSpentAmount(item);
-    });
+    const periodRange = getBudgetPeriodRange(new Date(), getBudgetPeriodType(appState.activeGroup));
+    const categorySpent = calculateCategoryBudgetSpent(
+      appState.activeGroup,
+      category.name,
+      periodRange.start,
+      periodRange.end,
+    );
     const categoryRemaining =
       categoryBudget > 0 ? Math.max(categoryBudget - categorySpent, 0) : null;
     const pendingCount = category.items.filter(function (item) {
@@ -829,6 +832,15 @@ function saveRenamedCategory(categoryName) {
       appState.budgets.categoryBudgets[appState.activeGroup][categoryName];
     delete appState.budgets.categoryBudgets[appState.activeGroup][categoryName];
   }
+  Object.values(
+    appState.budgets.groupBudgets?.[appState.activeGroup]?.periodSnapshots || {},
+  ).forEach(function (snapshot) {
+    if (Object.prototype.hasOwnProperty.call(snapshot.categoryLimits || {}, categoryName)) {
+      snapshot.categoryLimits[newCategoryName] = snapshot.categoryLimits[categoryName];
+      delete snapshot.categoryLimits[categoryName];
+    }
+  });
+  updateCurrentBudgetPeriodSnapshot(appState.activeGroup);
   saveAppState();
   renderCategories();
   closeBottomSheet();
@@ -1442,6 +1454,12 @@ function renderBudgetDashboardWidget() {
   if (!budgetWidget || !appState.activeGroup) {
     return;
   }
+  const budgetGroupName = appState.activeGroup;
+  scheduleBudgetCycleRefresh(function () {
+    if (appState.activeGroup !== budgetGroupName) return;
+    renderCategories();
+    renderBudgetDashboardWidget();
+  }, budgetGroupName);
   if (!appState.budgets.groupBudgets) {
     appState.budgets.groupBudgets = {};
   }
@@ -1451,6 +1469,7 @@ function renderBudgetDashboardWidget() {
     };
   }
   const groupBudget = appState.budgets.groupBudgets[appState.activeGroup];
+  const budgetPeriodType = getBudgetPeriodType(appState.activeGroup);
   const isExpanded = appState.dashboardBudgetExpanded === true;
   const limit = groupBudget.monthlyLimit ?? 0;
   const spent = calculateGroupBudget(appState.activeGroup);
@@ -1500,7 +1519,7 @@ function renderBudgetDashboardWidget() {
       >
         <div>
           <h3>
-            ${t("dashboard.monthlyBudget")}
+            ${t(budgetPeriodType === "weekly" ? "dashboard.weeklyBudget" : "dashboard.monthlyBudget")}
           </h3>
           <p class="budgetGroupName">
             ${
@@ -1605,7 +1624,7 @@ function renderBudgetDashboardWidget() {
                       " " +
                       remaining +
                       " " +
-                      t("dashboard.remainingThisMonth")
+                      t(budgetPeriodType === "weekly" ? "dashboard.remainingThisWeek" : "dashboard.remainingThisMonth")
                     : t("dashboard.budgetExceeded")
                 }
               </p>
@@ -1691,7 +1710,7 @@ function renderEditGroupBudgetForm() {
   bottomSheetContent.innerHTML = `
     <div class="bottomSheetHeader">
       <h2>
-        ${t("dashboard.monthlyGroupBudget")}
+        ${t(getBudgetPeriodType(appState.activeGroup) === "weekly" ? "dashboard.weeklyGroupBudget" : "dashboard.monthlyGroupBudget")}
       </h2>
       <button
         class="closeButton"
@@ -1708,7 +1727,7 @@ function renderEditGroupBudgetForm() {
     <div class="bottomSheetBody">
       <div class="formField">
         <label class="formLabel">
-          ${t("dashboard.monthlyBudgetLimit")}
+          ${t(getBudgetPeriodType(appState.activeGroup) === "weekly" ? "dashboard.weeklyBudgetLimit" : "dashboard.monthlyBudgetLimit")}
         </label>
         <div class="currencyInputWrapper">
           <span class="currencySymbol"> ${getCurrencySymbol()}</span>
@@ -1876,6 +1895,7 @@ function saveCategoryBudget(categoryName) {
   appState.budgets.categoryBudgets[appState.activeGroup][categoryName] = {
     monthlyLimit: amount,
   };
+  updateCurrentBudgetPeriodSnapshot(appState.activeGroup);
   saveAppState();
   renderCategories();
   renderBudgetDashboardWidget();
@@ -1916,6 +1936,7 @@ function saveGroupBudget() {
     appState.budgets.groupBudgets[appState.activeGroup] = {};
   }
   appState.budgets.groupBudgets[appState.activeGroup].monthlyLimit = amount;
+  updateCurrentBudgetPeriodSnapshot(appState.activeGroup);
   saveAppState();
   createNotification(
     "budget",
