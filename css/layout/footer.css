@@ -34,5 +34,5 @@
   gap: var(--spacingCompact);
   margin-top: var(--spacingLarge);
   padding: var(--spacingMedium);
-  background: var(--backgroundColor);
+  background: transparent;
 }

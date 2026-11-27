@@ -55,6 +55,7 @@
 @import url("./pages/appLock.css");
 @import url("./pages/notifications.css");
 @import url("./pages/groupManagement.css");
+@import url("./pages/shopInventory.css");
 /* Themes */
 @import url("./themes/darkMode.css");
 @import url("./themes/glassSurfaces.css");

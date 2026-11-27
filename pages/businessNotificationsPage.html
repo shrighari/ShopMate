@@ -1,0 +1,41 @@
+<!doctype html>
+<!-- Shows only the selected shop's local inventory and employee activity. -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title data-i18n="shopInventory.businessNotifications">Notifications</title>
+    <link rel="stylesheet" href="../css/app.css" />
+  </head>
+  <body>
+    <div class="appContainer notificationScreen" id="businessNotificationsPage">
+      <header class="modernHeader">
+        <button class="modernBackButton" type="button" onclick="goBack()" aria-label="Back to ShopMate Business">
+          <img data-icon-folder="navigation" data-icon-name="back" class="icon navigationIcon" alt="" />
+        </button>
+        <h1 class="modernPageTitle" data-i18n="shopInventory.businessNotifications">Notifications</h1>
+      </header>
+      <main class="pageContent">
+        <div class="notificationFilterBar" id="businessNotificationFilters">
+          <button class="notificationFilterButton activeNotificationFilter" type="button" data-filter="all"></button>
+          <button class="notificationFilterButton" type="button" data-filter="unread"></button>
+          <button class="notificationFilterButton" type="button" data-filter="inventory"></button>
+          <button class="notificationFilterButton" type="button" data-filter="employees"></button>
+        </div>
+        <div id="businessNotificationList" aria-live="polite"></div>
+        <div class="bottomActionBar">
+          <button class="secondaryButton" type="button" id="businessMarkAllRead"></button>
+          <button class="dangerButton" type="button" id="businessClearNotifications"></button>
+        </div>
+      </main>
+    </div>
+    <script src="../js/stateManager.js"></script>
+    <script src="../js/authManager.js"></script>
+    <script src="../js/helpers.js"></script>
+    <script src="../js/shopInventory.js"></script>
+    <script src="../js/localization/languageManager.js"></script>
+    <script src="../js/businessNotifications.js"></script>
+    <script src="../js/bootstrap.js"></script>
+    <script>document.addEventListener("DOMContentLoaded", initializeApplication);</script>
+  </body>
+</html>

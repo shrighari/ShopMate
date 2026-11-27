@@ -1,0 +1,77 @@
+<!doctype html>
+<!-- Reuses the shopper dashboard layout for one shop and its inventory categories. -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title data-i18n="shopInventory.businessTitle">ShopMate Business</title>
+    <link rel="stylesheet" href="../css/app.css" />
+  </head>
+  <body class="businessDashboardPage">
+    <div class="appContainer">
+      <header class="dashboardHeader businessDashboardHeader">
+        <div class="headerLeftSection">
+          <img src="../assets/logos/shopMateLogo.png" alt="ShopMate" class="appLogo" />
+          <h1 class="appName" aria-label="ShopMate Business"><span data-i18n="common.appName">ShopMate</span><sup data-i18n="shopInventory.businessLabel">Business</sup></h1>
+        </div>
+        <button type="button" class="menuButton" id="businessMenuButton" aria-label="Open Menu" aria-expanded="false">
+          <img data-icon-folder="navigation" data-icon-name="menu" class="icon navigationIcon" alt="" />
+        </button>
+      </header>
+
+      <main class="pageContent" id="shopInventoryContent" aria-live="polite">
+        <section class="groupDropdownSection">
+          <div class="groupDropdownButton businessShopSelector">
+            <span class="businessShopDot" aria-hidden="true"></span>
+            <span id="businessShopName"></span>
+          </div>
+        </section>
+        <section id="businessDashboardView">
+          <section class="emptyStateSection hidden" id="businessCategoryEmpty"></section>
+          <div class="sortControl" id="businessCategorySortControl">
+            <label for="businessCategorySort" data-i18n="dashboard.sortCategories">Sort categories</label>
+            <select id="businessCategorySort" class="sortControlSelect" data-split-select>
+              <option value="default" data-i18n="dashboard.sortDefault">Default order</option>
+              <option value="newest-first" data-i18n="dashboard.sortNewestFirst">Newest added first</option>
+              <option value="newest-last" data-i18n="dashboard.sortNewestLast">Newest added last</option>
+            </select>
+          </div>
+          <section class="categoryList" id="businessCategoryList"></section>
+        </section>
+        <section id="businessCategoryView" class="hidden">
+          <header class="modernHeader businessCategoryHeader">
+            <button class="modernBackButton" type="button" data-business-action="back-categories" aria-label="Back to categories">
+              <img data-icon-folder="navigation" data-icon-name="back" class="icon navigationIcon" alt="" />
+            </button>
+            <h1 class="modernPageTitle" id="businessCategoryTitle"></h1>
+            <button class="categoryMoreButton" type="button" data-business-action="edit-category" aria-label="Manage category">
+              <img data-icon-folder="navigation" data-icon-name="menu" class="icon actionIcon" alt="" />
+            </button>
+          </header>
+          <section class="emptyStateSection hidden" id="businessProductEmpty"></section>
+          <section class="itemList businessProductList" id="businessProductList"></section>
+        </section>
+      </main>
+
+      <footer class="appFooter" data-i18n="common.footer">© Wisemen IT Solutions</footer>
+      <button type="button" class="floatingActionButton" id="businessAddButton" aria-label="Add category">
+        <img data-icon-folder="actions" data-icon-name="add" class="icon largeIcon" alt="" />
+      </button>
+      <div class="sideDrawerOverlay" id="businessDrawerOverlay"></div>
+      <aside class="sideDrawer right" id="businessSideDrawer"></aside>
+      <div class="screenOverlay hidden" id="screenOverlay" onclick="closeBottomSheet()"></div>
+      <section class="bottomSheet hidden" id="bottomSheet">
+        <div class="bottomSheetHandle"></div>
+        <div class="bottomSheetContent" id="bottomSheetContent"></div>
+      </section>
+    </div>
+    <script src="../js/stateManager.js"></script>
+    <script src="../js/helpers.js"></script>
+    <script src="../js/authManager.js"></script>
+    <script src="../js/shopInventory.js"></script>
+    <script src="../js/businessDashboard.js"></script>
+    <script src="../js/localization/languageManager.js"></script>
+    <script src="../js/bootstrap.js"></script>
+    <script>document.addEventListener("DOMContentLoaded", initializeApplication);</script>
+  </body>
+</html>

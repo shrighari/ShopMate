@@ -721,6 +721,7 @@ if (searchInput) {
   searchInput.addEventListener("input", function (event) {
     appState.searchQuery = event.target.value.trim().toLowerCase();
     renderFilteredItems();
+    renderShopSearchResults(event.target.value.trim());
   });
 }
 /* Save the selected item order locally and redraw the current category view. */

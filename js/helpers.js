@@ -1110,7 +1110,7 @@ function processRecurringItems() {
 
   if (stateUpdated) saveAppState();
 }
-/* Create Notification - Creates a new notification and updates the notification badge. */
+/* Append every notification event to history and refresh the unread badge. */
 function createNotification(
   type,
   title,
@@ -1119,21 +1119,8 @@ function createNotification(
   actionData = null,
   localization = null,
 ) {
-  const duplicateNotification = appState.notifications.find(
-    function (notification) {
-      return (
-        notification.type === type &&
-        notification.title === title &&
-        notification.message === message &&
-        Date.now() - notification.createdAt < 30000
-      );
-    },
-  );
-  if (duplicateNotification) {
-    return;
-  }
   const notification = {
-    id: "notif_" + Date.now(),
+    id: "notif_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 8),
     type,
     title,
     message,
@@ -1146,10 +1133,6 @@ function createNotification(
     notification.localization = localization;
   }
   appState.notifications.unshift(notification);
-  const MAX_NOTIFICATIONS = 100;
-  if (appState.notifications.length > MAX_NOTIFICATIONS) {
-    appState.notifications = appState.notifications.slice(0, MAX_NOTIFICATIONS);
-  }
   saveAppState();
   updateNotificationBadge();
 }

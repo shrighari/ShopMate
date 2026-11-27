@@ -1,4 +1,9 @@
-/* Dedicated app unlock screen */
+/*
+ * FILE: appLock.css
+ * PURPOSE: Styles the app-lock overlay and its PIN or biometric unlock controls.
+ * RESPONSIBILITIES: Full-screen lock surface, unlock form layout, and responsive controls.
+ * PAGES: Login and app-lock overlays.
+ */
 .appLockOverlay {
   position: fixed;
   inset: 0;

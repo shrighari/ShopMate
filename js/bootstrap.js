@@ -64,8 +64,37 @@ async function initializeApplication() {
       }
     }
 
+    // Keep shop owners and employees inside the inventory-only Business workspace.
+    const onShopperDashboard =
+      document.querySelector(".dashboardHeader") !== null &&
+      document.getElementById("shopInventoryContent") === null;
+    if (
+      onShopperDashboard &&
+      typeof hasShopInventoryAccess === "function" &&
+      hasShopInventoryAccess(getCurrentUser())
+    ) {
+      window.location.href = "../pages/businessDashboardPage.html";
+      return;
+    }
+
     if (typeof initializeBudgetPage === "function") {
       initializeBudgetPage();
+      return;
+    }
+
+    if (
+      document.getElementById("businessNotificationsPage") &&
+      typeof initializeBusinessNotificationsPage === "function"
+    ) {
+      initializeBusinessNotificationsPage();
+      return;
+    }
+
+    if (
+      document.getElementById("shopInventoryContent") &&
+      typeof initializeInventoryPage === "function"
+    ) {
+      await initializeInventoryPage();
       return;
     }
 

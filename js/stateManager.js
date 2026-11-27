@@ -45,6 +45,8 @@ const defaultAppState = {
   selectionMode: false,
   selectedItems: [],
   favoriteItems: [],
+  // Local prototype data; production inventory and memberships must be server-owned.
+  shopInventory: [],
   notifications: [],
   users: [
     {
@@ -60,6 +62,7 @@ const defaultAppState = {
       memberSince: new Date().toISOString().split("T")[0],
       password: "123456",
       biometricEnabled: true,
+      shopOwner: false,
     },
   ],
   groups: {
@@ -154,6 +157,11 @@ function loadAppState() {
 
   if (!Array.isArray(parsedState.users)) {
     parsedState.users = [];
+    stateUpdated = true;
+  }
+
+  if (!Array.isArray(parsedState.shopInventory)) {
+    parsedState.shopInventory = [];
     stateUpdated = true;
   }
 
@@ -485,6 +493,11 @@ function loadAppState() {
 
     if (typeof user.biometricEnabled !== "boolean") {
       user.biometricEnabled = false;
+      stateUpdated = true;
+    }
+
+    if (typeof user.shopOwner !== "boolean") {
+      user.shopOwner = false;
       stateUpdated = true;
     }
   });

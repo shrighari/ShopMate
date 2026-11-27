@@ -14,7 +14,18 @@ function openProfilePage() {
 }
 /* Back */
 function goBack() {
-  window.location.href = "../pages/dashboardPage.html";
+  const businessMode = new URLSearchParams(window.location.search).get("mode") === "business";
+  window.location.href = businessMode
+    ? "../pages/businessDashboardPage.html"
+    : "../pages/dashboardPage.html";
+}
+
+/* Hide shopper-only account, notification, and whole-app backup controls in Business settings. */
+if (new URLSearchParams(window.location.search).get("mode") === "business") {
+  document.body.classList.add("businessDashboardPage");
+  document.querySelector('.settingsCard[onclick="openProfilePage()"]')?.remove();
+  document.querySelector('.settingsCard[onclick="openNotificationSettings()"]')?.remove();
+  document.getElementById("settingsDataSection")?.remove();
 }
 /* Open Security Settings */
 function openSecuritySettings() {

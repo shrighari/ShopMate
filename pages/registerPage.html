@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Creates a user account, the first shopping group, and optional biometric setup. -->
+<!-- Guides shoppers and shop owners through the correct ShopMate account setup. -->
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
@@ -8,102 +8,80 @@
     <link rel="stylesheet" href="../css/app.css" />
   </head>
   <body>
-    <!-- Registration form collects account details and creates the user's first group. -->
-    <div class="authPage">
-      <!-- Registration card groups identity fields, optional biometric setup, and submission. -->
-      <div class="authCard">
-        <h1 class="authTitle" data-i18n="register.title">Register</h1>
-        <!-- Submit account details and the initial group name to the registration handler. -->
-        <form id="registerForm" onsubmit="registerUser(event)">
-          <input
-            type="text"
-            class="authInput"
-            id="registerFirstNameInput"
-            placeholder="First Name"
-            data-i18n-placeholder="register.firstName"
-            autocomplete="given-name"
-          />
-          <input
-            type="text"
-            class="authInput"
-            id="registerLastNameInput"
-            placeholder="Last Name"
-            data-i18n-placeholder="register.lastName"
-            autocomplete="family-name"
-          />
-          <input
-            type="email"
-            class="authInput"
-            id="registerEmailInput"
-            placeholder="Email Address"
-            data-i18n-placeholder="register.email"
-            autocomplete="email"
-          />
-          <input
-            type="password"
-            class="authInput"
-            id="registerPasswordInput"
-            placeholder="Password"
-            data-i18n-placeholder="register.password"
-            autocomplete="new-password"
-          />
-          <input
-            type="password"
-            class="authInput"
-            id="registerConfirmPasswordInput"
-            placeholder="Confirm Password"
-            data-i18n-placeholder="register.confirmPassword"
-            autocomplete="new-password"
-          />
-          <p class="authInviteText hidden" id="registerInvitationNotice" data-i18n="register.invitationNotice">
-            You were invited to join a group. Use the invited email address to create your account.
-          </p>
-          <div id="registrationGroupField">
-            <input
-              type="text"
-              class="authInput"
-              id="groupNameInput"
-              placeholder="Group Name"
-              data-i18n-placeholder="register.groupName"
-              autocomplete="off"
-            />
+    <main class="authPage registrationPage">
+      <section class="authCard registrationCard">
+        <div class="registrationBrand">
+          <img src="../assets/logos/shopMateLogo.png" alt="ShopMate" class="registrationLogo">
+          <span data-i18n="common.appName">ShopMate</span>
+        </div>
+
+        <section id="registrationTypeChoice" class="registrationTypeChoice">
+          <h1 class="authTitle" data-i18n="register.title">Create your account</h1>
+          <p class="registrationIntro" data-i18n="register.chooseAccountType">How will you use ShopMate?</p>
+          <div class="registrationTypeOptions">
+            <button type="button" class="registrationTypeCard" data-registration-type="shopper">
+              <span class="registrationTypeIcon"><img class="icon featureIcon" data-icon-folder="features" data-icon-name="group" alt=""></span>
+              <span class="registrationTypeCopy"><strong data-i18n="register.shopperTitle">Shop for your household</strong><small data-i18n="register.shopperDescription">Create a shared shopping group and manage your list.</small></span>
+              <span class="registrationTypeArrow" aria-hidden="true">›</span>
+            </button>
+            <button type="button" class="registrationTypeCard" data-registration-type="shop-owner">
+              <span class="registrationTypeIcon"><img class="icon featureIcon" data-icon-folder="features" data-icon-name="shop" alt=""></span>
+              <span class="registrationTypeCopy"><strong data-i18n="register.shopOwnerTitle">Manage a shop</strong><small data-i18n="register.shopOwnerDescription">Create a shop profile and manage its inventory.</small></span>
+              <span class="registrationTypeArrow" aria-hidden="true">›</span>
+            </button>
           </div>
-          <label class="biometricToggle">
-            <input type="checkbox" id="biometricCheckbox" />
-            <span data-i18n="register.biometric">
-              Protect ShopMate with Biometrics
-            </span>
-          </label>
-          <button
-            type="submit"
-            class="authButton"
-            id="registerSubmitButton"
-            data-i18n="register.createGroup"
-          >
-            Create Shopping Group
-          </button>
-          <button
-            type="button"
-            class="authTextButton"
-            onclick="window.location.href = './loginPage.html'"
-          >
-            <span data-i18n="register.alreadyHaveAccount">
-              Already have an account? Login
-            </span>
-          </button>
+          <button type="button" class="authTextButton registrationLoginLink" onclick="window.location.href='./loginPage.html'"><span data-i18n="register.alreadyHaveAccount">Already have an account? Login</span></button>
+        </section>
+
+        <form id="registerForm" class="registrationForm hidden" onsubmit="registerUser(event)">
+          <div class="registrationFormHeading">
+            <div><span id="registrationModeEyebrow" class="registrationModeEyebrow"></span><h1 id="registrationFormTitle" class="authTitle"></h1></div>
+            <button type="button" class="registrationBackButton" id="registrationTypeBack" data-i18n="register.changeAccountType">Change</button>
+          </div>
+          <p class="authInviteText hidden" id="registerInvitationNotice" data-i18n="register.invitationNotice">You were invited to join a shopping group.</p>
+
+          <div id="shopOwnerRegistrationFields" class="registrationFieldGroup hidden">
+            <label class="registrationFieldLabel" for="registerShopNameInput" data-i18n="shopInventory.shopName">Shop name</label>
+            <input type="text" class="authInput" id="registerShopNameInput" placeholder="Shop name" data-i18n-placeholder="shopInventory.shopName" autocomplete="organization" maxlength="80">
+            <label class="registrationFieldLabel" for="registerShopAddressInput" data-i18n="shopInventory.shopAddress">Shop address</label>
+            <textarea class="authInput authTextarea" id="registerShopAddressInput" placeholder="Shop address" data-i18n-placeholder="shopInventory.shopAddress" autocomplete="street-address" rows="2"></textarea>
+            <label class="registrationFieldLabel" for="registerAdminNameInput" data-i18n="shopInventory.adminName">Admin name</label>
+            <input type="text" class="authInput" id="registerAdminNameInput" placeholder="Admin name" data-i18n-placeholder="shopInventory.adminName" autocomplete="name" maxlength="100">
+          </div>
+
+          <div id="shopperRegistrationFields" class="registrationFieldGroup hidden">
+            <label class="registrationFieldLabel" for="registerFirstNameInput" data-i18n="register.firstName">First Name</label>
+            <input type="text" class="authInput" id="registerFirstNameInput" placeholder="First Name" data-i18n-placeholder="register.firstName" autocomplete="given-name">
+            <label class="registrationFieldLabel" for="registerLastNameInput" data-i18n="register.lastName">Last Name</label>
+            <input type="text" class="authInput" id="registerLastNameInput" placeholder="Last Name" data-i18n-placeholder="register.lastName" autocomplete="family-name">
+          </div>
+
+          <div id="registrationCredentials" class="registrationFieldGroup registrationCredentials">
+            <label class="registrationFieldLabel" for="registerEmailInput" data-i18n="register.email">Email Address</label>
+            <input type="email" class="authInput" id="registerEmailInput" placeholder="Email Address" data-i18n-placeholder="register.email" autocomplete="email" required>
+            <label class="registrationFieldLabel" for="registerPasswordInput" data-i18n="register.password">Password</label>
+            <input type="password" class="authInput" id="registerPasswordInput" placeholder="Password" data-i18n-placeholder="register.password" autocomplete="new-password" required>
+            <label class="registrationFieldLabel" for="registerConfirmPasswordInput" data-i18n="register.confirmPassword">Confirm Password</label>
+            <input type="password" class="authInput" id="registerConfirmPasswordInput" placeholder="Confirm Password" data-i18n-placeholder="register.confirmPassword" autocomplete="new-password" required>
+          </div>
+
+          <div id="registrationGroupField" class="registrationFieldGroup">
+            <label class="registrationFieldLabel" for="groupNameInput" data-i18n="register.groupName">Group Name</label>
+            <input type="text" class="authInput" id="groupNameInput" placeholder="Group Name" data-i18n-placeholder="register.groupName" autocomplete="off">
+          </div>
+          <label class="biometricToggle registrationBiometricToggle"><input type="checkbox" id="biometricCheckbox"><span data-i18n="register.biometric">Protect ShopMate with Biometrics</span></label>
+          <button type="submit" class="authButton" id="registerSubmitButton" data-i18n="register.createGroup">Create Shopping Group</button>
+          <button type="button" class="authTextButton" onclick="window.location.href='./loginPage.html'"><span data-i18n="register.alreadyHaveAccount">Already have an account? Login</span></button>
         </form>
-      </div>
-    </div>
-    <!-- Core Application -->
+      </section>
+    </main>
     <script src="../js/stateManager.js"></script>
     <script src="../js/helpers.js"></script>
+    <script src="../js/shopInventory.js"></script>
     <script src="../js/authManager.js"></script>
     <script src="../js/groupService.js"></script>
-    <!-- Localization -->
     <script src="../js/localization/languageManager.js"></script>
-    <!-- Application Bootstrap -->
     <script src="../js/bootstrap.js"></script>
-    <!-- Start localization, security, and registration-page initialization after markup loads. -->
     <script>
       document.addEventListener("DOMContentLoaded", async function () {
         await initializeApplication();

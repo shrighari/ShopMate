@@ -240,10 +240,12 @@
   flex: 1;
   padding-right: 28px;
   background: var(--dangerBright);
-  color: var(--textOnPrimary);
+  color: #fff;
   font-size: var(--fontSizeBodySmall);
   font-weight: 700;
 }
+/* Recolors external SVG assets so the Shopper delete action remains visible on its red surface. */
+.swipeDelete .actionIcon { filter: brightness(0) invert(1); }
 /* Swipe Card */
 .swipeCard {
   position: relative;

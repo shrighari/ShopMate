@@ -144,7 +144,18 @@ function redirectIfLoggedIn() {
     }
   }
 
-  window.location.href = "../pages/dashboardPage.html";
+  window.location.href = getAuthenticatedHomePage(getCurrentUser());
+}
+/* Route each signed-in account to either the shopper or Business experience. */
+function getAuthenticatedHomePage(user = getCurrentUser()) {
+  const hasBusinessAccess =
+    user &&
+    (user.shopOwner ||
+      (typeof getCurrentUserShopMemberships === "function" &&
+        getCurrentUserShopMemberships(user).length > 0));
+  return hasBusinessAccess
+    ? "../pages/businessDashboardPage.html"
+    : "../pages/dashboardPage.html";
 }
 /* Login User - Authenticates the user using their email address and password. */
 async function loginUser(event) {
@@ -187,8 +198,9 @@ async function loginUser(event) {
     }
   }
   sessionStorage.removeItem("shopMateSecurityLoginFallback");
+  sessionStorage.removeItem("shopMateExplicitAccountSwitch");
   sessionStorage.setItem("shopMateAppUnlocked", "true");
-  window.location.href = "../pages/dashboardPage.html";
+  window.location.href = getAuthenticatedHomePage(user);
 }
 /* Validate Login Credentials - Checks whether the required login fields are completed. */
 function validateLoginCredentials(email, password) {
@@ -224,12 +236,18 @@ async function registerUser(event) {
   if (event) {
     event.preventDefault();
   }
-  const firstName = document
-    .getElementById("registerFirstNameInput")
-    .value.trim();
-  const lastName = document
-    .getElementById("registerLastNameInput")
-    .value.trim();
+  const registerForm = document.getElementById("registerForm");
+  const shopOwner = registerForm?.dataset.accountType === "shop-owner";
+  const adminName = document
+    .getElementById("registerAdminNameInput")
+    ?.value.trim() || "";
+  const adminNameParts = adminName.split(/\s+/).filter(Boolean);
+  const firstName = shopOwner
+    ? adminNameParts.shift() || ""
+    : document.getElementById("registerFirstNameInput")?.value.trim() || "";
+  const lastName = shopOwner
+    ? adminNameParts.join(" ")
+    : document.getElementById("registerLastNameInput")?.value.trim() || "";
   const email = document.getElementById("registerEmailInput").value.trim();
   const password = document
     .getElementById("registerPasswordInput")
@@ -239,6 +257,12 @@ async function registerUser(event) {
     .value.trim();
   const groupNameInput = document.getElementById("groupNameInput");
   const groupName = groupNameInput ? groupNameInput.value.trim() : "";
+  const shopName = document
+    .getElementById("registerShopNameInput")
+    ?.value.trim() || "";
+  const shopAddress = document
+    .getElementById("registerShopAddressInput")
+    ?.value.trim() || "";
   const biometricEnabled = document.getElementById("biometricCheckbox").checked;
   const pendingInviteCode = localStorage.getItem("pendingInvite");
   const pendingInvite = pendingInviteCode
@@ -246,6 +270,11 @@ async function registerUser(event) {
     : null;
   if (pendingInviteCode && !pendingInvite) {
     showDialog(t("auth.invalidInvite"), t("auth.invalidInviteMessage"));
+    return;
+  }
+  /* Shop ownership is an account capability and does not change group roles. */
+  if (shopOwner && (!shopName || !shopAddress || !adminName)) {
+    showDialog(t("shopInventory.shopDetailsRequiredTitle"), t("shopInventory.shopDetailsRequired"));
     return;
   }
   if (
@@ -267,7 +296,8 @@ async function registerUser(event) {
       password,
       confirmPassword,
       groupName,
-      !pendingInvite,
+      !pendingInvite && !shopOwner,
+      !shopOwner,
     )
   ) {
     return;
@@ -285,12 +315,9 @@ async function registerUser(event) {
     firstName,
     lastName,
     email,
-    "",
     password,
     biometricEnabled,
-    "",
-    "",
-    "",
+    shopOwner,
   );
   if (pendingInvite) {
     /* Invitation registration joins the inviter's group instead of creating a separate group. */
@@ -299,17 +326,31 @@ async function registerUser(event) {
       clearUserSession();
       return;
     }
+    if (user.shopOwner) {
+      createShopForOwner(user, shopName, shopAddress);
+    }
   } else {
     /* Standard registration creates a new group administered by its creator. */
-    createRegistrationGroup(groupName, user);
+    if (!shopOwner) createRegistrationGroup(groupName, user);
+    if (user.shopOwner) {
+      createShopForOwner(user, shopName, shopAddress);
+    }
     createUserSession(user);
   }
   /* Welcome New User */
   showDialog(
     t("register.successTitle"),
-    t(pendingInvite ? "register.inviteSuccessMessage" : "register.successMessage"),
+    t(
+      pendingInvite
+        ? "register.inviteSuccessMessage"
+        : shopOwner
+          ? "register.shopOwnerSuccessMessage"
+          : "register.successMessage",
+    ),
     function () {
-      window.location.href = "./dashboardPage.html";
+      window.location.href = shopOwner
+        ? "./businessDashboardPage.html"
+        : "./dashboardPage.html";
     },
   );
   /*
@@ -333,8 +374,57 @@ async function registerUser(event) {
       }
     */
 }
-/* Hide the new-group field when registration continues from a valid invitation. */
+/* Wire the shopper or owner form choice while preserving invitation registration. */
 function initializeRegistrationForm() {
+  const choicePanel = document.getElementById("registrationTypeChoice");
+  const registerForm = document.getElementById("registerForm");
+  const ownerFields = document.getElementById("shopOwnerRegistrationFields");
+  const shopperFields = document.getElementById("shopperRegistrationFields");
+  const credentials = document.getElementById("registrationCredentials");
+  const shopNameInput = document.getElementById("registerShopNameInput");
+  const shopAddressInput = document.getElementById("registerShopAddressInput");
+  const adminNameInput = document.getElementById("registerAdminNameInput");
+  const firstNameInput = document.getElementById("registerFirstNameInput");
+  const lastNameInput = document.getElementById("registerLastNameInput");
+  const groupNameInput = document.getElementById("groupNameInput");
+  const groupField = document.getElementById("registrationGroupField");
+  const formTitle = document.getElementById("registrationFormTitle");
+  const formEyebrow = document.getElementById("registrationModeEyebrow");
+  const submitButton = document.getElementById("registerSubmitButton");
+
+  document.querySelectorAll("[data-registration-type]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      const accountType = button.dataset.registrationType;
+      const isShopOwner = accountType === "shop-owner";
+      if (!registerForm) return;
+      registerForm.dataset.accountType = accountType;
+      choicePanel?.classList.add("hidden");
+      registerForm.classList.remove("hidden");
+      ownerFields?.classList.toggle("hidden", !isShopOwner);
+      shopperFields?.classList.toggle("hidden", isShopOwner);
+      groupField?.classList.toggle("hidden", isShopOwner || Boolean(localStorage.getItem("pendingInvite")));
+      credentials?.classList.toggle("registrationOwnerCredentials", isShopOwner);
+      credentials?.setAttribute("data-owner-mode", String(isShopOwner));
+      if (shopNameInput) shopNameInput.required = isShopOwner;
+      if (shopAddressInput) shopAddressInput.required = isShopOwner;
+      if (adminNameInput) adminNameInput.required = isShopOwner;
+      if (firstNameInput) firstNameInput.required = !isShopOwner;
+      if (lastNameInput) lastNameInput.required = !isShopOwner;
+      if (groupNameInput) groupNameInput.required = !isShopOwner && !localStorage.getItem("pendingInvite");
+      if (formTitle) formTitle.textContent = t(isShopOwner ? "register.shopOwnerFormTitle" : "register.shopperFormTitle");
+      if (formEyebrow) formEyebrow.textContent = t(isShopOwner ? "register.shopOwnerTitle" : "register.shopperTitle");
+      if (submitButton) submitButton.textContent = localStorage.getItem("pendingInvite")
+        ? t("register.joinInvitedGroup")
+        : t(isShopOwner ? "register.createShopAccount" : "register.createGroup");
+      (isShopOwner ? shopNameInput : firstNameInput)?.focus();
+    });
+  });
+
+  document.getElementById("registrationTypeBack")?.addEventListener("click", function () {
+    registerForm?.classList.add("hidden");
+    choicePanel?.classList.remove("hidden");
+  });
+
   const inviteCode = localStorage.getItem("pendingInvite");
   if (!inviteCode) return;
   const invite = validateInvite(inviteCode);
@@ -343,10 +433,8 @@ function initializeRegistrationForm() {
     showDialog(t("auth.invalidInvite"), t("auth.invalidInviteMessage"));
     return;
   }
-  const groupField = document.getElementById("registrationGroupField");
   const inviteNotice = document.getElementById("registerInvitationNotice");
   const emailInput = document.getElementById("registerEmailInput");
-  const submitButton = document.getElementById("registerSubmitButton");
   if (groupField) groupField.classList.add("hidden");
   if (inviteNotice) {
     inviteNotice.textContent = t("register.invitationNotice", {
@@ -359,6 +447,8 @@ function initializeRegistrationForm() {
     emailInput.readOnly = true;
   }
   if (submitButton) submitButton.textContent = t("register.joinInvitedGroup");
+  document.querySelector('[data-registration-type="shop-owner"]')?.classList.add("hidden");
+  document.querySelector('[data-registration-type="shopper"]')?.click();
 }
 /* Validate Registration Details - Validates all information required to register a new account. */
 function validateRegistrationDetails(
@@ -369,10 +459,11 @@ function validateRegistrationDetails(
   confirmPassword,
   groupName,
   requiresGroupName = true,
+  requiresLastName = true,
 ) {
   if (
     !firstName ||
-    !lastName ||
+    (requiresLastName && !lastName) ||
     !email ||
     !password ||
     !confirmPassword ||
@@ -403,6 +494,7 @@ function createUserAccount(
   email,
   password,
   biometricEnabled,
+  shopOwner = false,
 ) {
   const user = {
     id: "user_" + Date.now(),
@@ -418,6 +510,7 @@ function createUserAccount(
     memberSince: new Date().toISOString().split("T")[0],
     password,
     biometricEnabled,
+    shopOwner: Boolean(shopOwner),
     security: {
       pinEnabled: false,
       pin: null,
@@ -461,6 +554,7 @@ function createUserSession(user) {
     email: user.email,
     memberSince: user.memberSince,
     biometricEnabled: user.biometricEnabled,
+    shopOwner: Boolean(user.shopOwner),
     biometricCredentialId: user.biometricCredentialId || null,
     security: user.security || {
       pinEnabled: false,
@@ -500,6 +594,7 @@ function refreshUserSession() {
     email: user.email,
     memberSince: user.memberSince,
     biometricEnabled: user.biometricEnabled,
+    shopOwner: Boolean(user.shopOwner),
     biometricCredentialId: user.biometricCredentialId || null,
     security: user.security || {
       pinEnabled: false,
@@ -548,6 +643,13 @@ function logoutUser() {
     security.appLockEnabled === true && hasUnlockMethod
       ? userToLock.id
       : null;
+  clearUserSession();
+  window.location.href = "../pages/loginPage.html";
+}
+/* Clear the active account and its lock shortcut so another saved local account can sign in. */
+function switchShopMateAccount() {
+  appState.lockedUserId = null;
+  sessionStorage.setItem("shopMateExplicitAccountSwitch", "true");
   clearUserSession();
   window.location.href = "../pages/loginPage.html";
 }
@@ -661,7 +763,7 @@ async function joinGroupFromInvite(inviteCode, redirectToDashboard = true) {
   localStorage.setItem("activeGroup", groupName);
   localStorage.removeItem("pendingInvite");
   if (redirectToDashboard) {
-    window.location.href = "../pages/dashboardPage.html";
+    window.location.href = getAuthenticatedHomePage(currentUser);
   }
   return true;
 }
@@ -974,7 +1076,7 @@ async function unlockApplication() {
   createUserSession(getApplicationLockUser());
   sessionStorage.removeItem("shopMateSecurityLoginFallback");
   sessionStorage.setItem("shopMateAppUnlocked", "true");
-  window.location.href = "../pages/dashboardPage.html";
+  window.location.href = getAuthenticatedHomePage(getCurrentUser());
 }
 /* App Lock State */
 let applicationLocked = false;
@@ -1063,7 +1165,7 @@ function unlockApplicationWithPin() {
     sessionStorage.removeItem("shopMateSecurityLoginFallback");
     sessionStorage.setItem("shopMateAppUnlocked", "true");
 
-    window.location.href = "../pages/dashboardPage.html";
+    window.location.href = getAuthenticatedHomePage(getCurrentUser());
     return;
   }
 
@@ -1202,7 +1304,7 @@ async function unlockApplicationWithBiometrics() {
     sessionStorage.removeItem("shopMateSecurityLoginFallback");
     sessionStorage.setItem("shopMateAppUnlocked", "true");
 
-    window.location.href = "../pages/dashboardPage.html";
+    window.location.href = getAuthenticatedHomePage(getCurrentUser());
     return;
   }
 
@@ -1275,6 +1377,9 @@ function initializeApplicationLock() {
 }
 /* Initialize App Entry*/
 function initializeApplicationEntry() {
+  if (sessionStorage.getItem("shopMateExplicitAccountSwitch") === "true") {
+    return false;
+  }
   if (sessionStorage.getItem("shopMateSecurityLoginFallback") === "true") {
     return false;
   }
@@ -1290,13 +1395,13 @@ function initializeApplicationEntry() {
 
   if (!isApplicationLockEnabled()) {
     sessionStorage.setItem("shopMateAppUnlocked", "true");
-    window.location.href = "../pages/dashboardPage.html";
+    window.location.href = getAuthenticatedHomePage(getCurrentUser());
     return true;
   }
 
   if (sessionStorage.getItem("shopMateAppUnlocked") === "true") {
     applicationLocked = false;
-    window.location.href = "../pages/dashboardPage.html";
+    window.location.href = getAuthenticatedHomePage(getCurrentUser());
     return true;
   }
 

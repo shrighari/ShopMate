@@ -133,3 +133,108 @@
   width: 100%;
   margin-bottom: 18px;
 }
+
+/* Brings account registration into the app’s branded glass visual language. */
+.registrationPage {
+  align-items: flex-start;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: max(20px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+  background:
+    radial-gradient(ellipse at 12% 12%, rgba(12, 120, 152, 0.2), transparent 48%),
+    radial-gradient(ellipse at 88% 88%, rgba(21, 128, 61, 0.15), transparent 46%),
+    var(--backgroundColor);
+}
+
+/* Gives the registration chooser and forms a roomy, translucent app panel. */
+.registrationPage .registrationCard {
+  box-sizing: border-box;
+  width: min(100%, 520px);
+  max-width: 520px;
+  margin: auto;
+  padding: clamp(22px, 5vw, 34px);
+  border: 1px solid var(--glassBorder, rgba(255, 255, 255, 0.72));
+  background: var(--glassSurface);
+  -webkit-backdrop-filter: blur(24px) saturate(1.4);
+  backdrop-filter: blur(24px) saturate(1.4);
+  box-shadow: 0 18px 48px var(--shadowAmbientMid);
+}
+
+/* Keeps the brand mark and name aligned above both registration steps. */
+.registrationBrand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 24px;
+  color: var(--primaryDark);
+  font-size: clamp(24px, 7vw, 30px);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+
+.registrationLogo { width: 48px; height: 48px; object-fit: contain; }
+.registrationTypeChoice .authTitle { margin: 0 0 8px; text-align: center; }
+.registrationIntro { margin: 0 0 22px; color: var(--mutedTextColor); text-align: center; }
+
+/* Makes shopper and shop-owner account types clear, separate tap targets. */
+.registrationTypeOptions { display: grid; gap: 12px; }
+.registrationTypeCard {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 20px;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 94px;
+  padding: 16px;
+  border: 1px solid var(--borderColor);
+  border-radius: 22px;
+  background: var(--glassSurface);
+  color: var(--textPrimary);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 160ms ease, transform 160ms ease, box-shadow 160ms ease;
+}
+.registrationTypeCard:hover,
+.registrationTypeCard:focus-visible {
+  border-color: var(--primaryColor);
+  box-shadow: 0 0 0 3px var(--primaryGlowSoft);
+  transform: translateY(-1px);
+}
+.registrationTypeIcon { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 16px; background: var(--primaryTint); }
+.registrationTypeIcon img { width: 24px; height: 24px; }
+.registrationTypeCopy { display: grid; gap: 5px; min-width: 0; }
+.registrationTypeCopy strong { font-size: var(--fontSizeBody); }
+.registrationTypeCopy small { color: var(--mutedTextColor); font-size: var(--fontSizeBodySmall); line-height: 1.4; }
+.registrationTypeArrow { color: var(--primaryColor); font-size: 30px; line-height: 1; }
+.registrationLoginLink { margin-top: 22px; }
+
+/* Groups each registration field with its label and keeps compact vertical rhythm. */
+.registrationForm { display: flex; flex-direction: column; gap: 12px; }
+.registrationFormHeading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
+.registrationFormHeading .authTitle { margin: 4px 0 0; font-size: var(--fontSizeXXLarge); }
+.registrationModeEyebrow { color: var(--primaryColor); font-size: var(--fontSizeCaption); font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; }
+.registrationBackButton { flex: 0 0 auto; padding: 9px 12px; border: 1px solid var(--secondaryButtonBorder); border-radius: 14px; background: var(--surfaceColor); color: var(--textPrimary); font-weight: 700; }
+.registrationFieldGroup { display: flex; flex-direction: column; gap: 8px; }
+.registrationFieldLabel { color: var(--textSecondary); font-size: var(--fontSizeBodySmall); font-weight: 700; }
+.registrationPage .authInput { box-sizing: border-box; width: 100%; height: 52px; margin: 0 0 5px; border-radius: 16px; background: var(--surfaceColor); }
+.registrationPage .authInput:focus { border-color: var(--primaryColor); box-shadow: 0 0 0 3px var(--primaryGlowSoft); }
+.registrationPage .authTextarea { height: auto; min-height: 78px; padding: 14px 16px; resize: vertical; }
+
+/* Keeps owner credentials in email-then-password order after shop and admin details. */
+.registrationCredentials[data-owner-mode="true"] label[for="registerEmailInput"] { order: 1; }
+.registrationCredentials[data-owner-mode="true"] #registerEmailInput { order: 2; }
+.registrationCredentials[data-owner-mode="true"] label[for="registerPasswordInput"] { order: 3; }
+.registrationCredentials[data-owner-mode="true"] #registerPasswordInput { order: 4; }
+.registrationCredentials[data-owner-mode="true"] label[for="registerConfirmPasswordInput"] { order: 5; }
+.registrationCredentials[data-owner-mode="true"] #registerConfirmPasswordInput { order: 6; }
+.registrationPage .registrationBiometricToggle { margin: 4px 0; }
+.registrationPage .authButton { width: 100%; min-height: 54px; border-radius: 18px; }
+.registrationPage .authInviteText { margin: 0 0 4px; }
+
+@media (max-width: 380px) {
+  .registrationPage { padding-right: 10px; padding-left: 10px; }
+  .registrationPage .registrationCard { padding: 20px 16px; }
+  .registrationTypeCard { grid-template-columns: 42px minmax(0, 1fr) 16px; gap: 10px; padding: 13px; }
+  .registrationTypeIcon { width: 40px; height: 40px; }
+}

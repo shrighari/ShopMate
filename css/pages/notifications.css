@@ -43,6 +43,29 @@
 .notificationFilterBar::-webkit-scrollbar {
   display: none;
 }
+/* Gives both notification screens the same viewport-height layout and bottom safe area. */
+.notificationScreen {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding-bottom: var(--safeAreaBottom);
+}
+.notificationScreen .pageContent {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding-bottom: calc(var(--pageBottomPadding) + 88px + var(--safeAreaBottom));
+}
+.notificationScreen .bottomActionBar {
+  position: fixed;
+  z-index: 20;
+  left: 50%;
+  bottom: calc(var(--spacingMedium) + var(--safeAreaBottom));
+  width: min(calc(100% - var(--pageHorizontalPadding) - var(--pageHorizontalPadding)), 900px);
+  margin: 0;
+  padding: 0;
+  transform: translateX(-50%);
+}
 /* Notification Filter Button */
 .notificationFilterButton {
   flex-shrink: 0;

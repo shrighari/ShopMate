@@ -1364,6 +1364,10 @@ function renderSideDrawer() {
       </div>
     </div>
     <div class="drawerMenu">
+      <button class="drawerItem" type="button" onclick="switchShopMateAccount()">
+        <img src="${getIconPath("features", "group")}" class="icon featureIcon" alt="">
+        <span>${t("shopInventory.switchAccount")}</span>
+      </button>
       <button
         class="drawerItem"
         onclick="window.location.href='../pages/familyManagementPage.html'"
