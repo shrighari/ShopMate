@@ -86,6 +86,11 @@ function formatShopPrice(amount) {
   return symbol === "Rs" ? `${symbol} ${value}` : `${symbol}${value}`;
 }
 
+/* Choose a practical step size for the catalog quantity increment and decrement controls. */
+function getShopCatalogQuantityIncrement(unit) {
+  return { pcs: 1, kg: 0.1, g: 100, l: 0.1, ml: 100, lb: 0.1, oz: 1, gal: 0.1, fl_oz: 1 }[unit] || 1;
+}
+
 /* Append every shop activity event to the shop's local notification history. */
 function recordBusinessActivity(type, event, name = "", productId = null) {
   if (!activeBusinessShop) return;
@@ -167,11 +172,17 @@ function openShopCatalog(shopId) {
         const outOfStock = availableQuantity <= 0;
         const unitMinimum = quantityUnit === "pcs" ? 1 : Math.min(0.001, availableQuantity || 0.001);
         const initialQuantity = quantityUnit === "pcs" ? 1 : Math.min(1, availableQuantity || 1);
+        const quantityIncrement = getShopCatalogQuantityIncrement(quantityUnit);
         return `<article class="shopCatalogItem" data-catalog-product="${escapeHtml(item.id)}">
           ${image ? `<img src="${escapeHtml(image)}" alt="">` : `<div class="shopInventoryImagePlaceholder">📦</div>`}
-          <div class="shopCatalogDetails"><strong>${escapeHtml(item.name)}</strong><span>${escapeHtml(formatShopPrice(item.price))}</span><small>${outOfStock ? shopInventoryText("outOfStock") : shopInventoryText("available", { quantity: formatShopQuantity(availableQuantity, quantityUnit) })}</small></div>
-          <div class="shopCatalogOrderQuantity"><input class="shopCatalogQuantity" type="number" min="${unitMinimum}" step="${quantityUnit === "pcs" ? "1" : "any"}" max="${availableQuantity}" value="${initialQuantity}" aria-label="${escapeHtml(t("item.quantity"))}" ${outOfStock ? "disabled" : ""}><span>${escapeHtml(getShopUnitLabel(quantityUnit))}</span></div>
-          <button type="button" class="secondaryButton shopCatalogAdd" data-catalog-add ${outOfStock ? "disabled" : ""}>${shopInventoryText("addToList")}</button>
+          <div class="shopCatalogDetails"><strong>${escapeHtml(item.name)}</strong><span>${escapeHtml(formatShopPrice(item.price))}</span>${outOfStock ? `<small>${shopInventoryText("outOfStock")}</small>` : ""}</div>
+          <div class="shopCatalogOrderQuantity">
+            <button type="button" class="shopCatalogQuantityStep" data-quantity-step="-1" aria-label="${escapeHtml(t("item.decreaseQuantity"))}" ${outOfStock ? "disabled" : ""}>−</button>
+            <input class="shopCatalogQuantity" type="number" min="${unitMinimum}" step="${quantityUnit === "pcs" ? "1" : "any"}" max="${availableQuantity}" value="${initialQuantity}" aria-label="${escapeHtml(t("item.quantity"))}" data-quantity-increment="${quantityIncrement}" ${outOfStock ? "disabled" : ""}>
+            <button type="button" class="shopCatalogQuantityStep" data-quantity-step="1" aria-label="${escapeHtml(t("item.increaseQuantity"))}" ${outOfStock ? "disabled" : ""}>+</button>
+            <span class="shopCatalogQuantityUnit">${escapeHtml(getShopUnitLabel(quantityUnit))}</span>
+          </div>
+          <button type="button" class="primaryButton shopCatalogAdd" data-catalog-add ${outOfStock ? "disabled" : ""}>${shopInventoryText("addToList")}</button>
         </article>`;
       }).join("") : `<p class="emptyStateText">${shopInventoryText("emptyInventory")}</p>`}</div>
       <footer><button type="button" class="primaryButton shopCatalogDone">${shopInventoryText("done")}</button></footer>
@@ -181,6 +192,19 @@ function openShopCatalog(shopId) {
   overlay.addEventListener("click", function (event) {
     if (event.target === overlay || event.target.closest(".shopCatalogClose")) {
       overlay.remove();
+      return;
+    }
+    const stepButton = event.target.closest("[data-quantity-step]");
+    if (stepButton) {
+      const input = stepButton.closest(".shopCatalogOrderQuantity")?.querySelector(".shopCatalogQuantity");
+      if (!input || input.disabled) return;
+      const minimum = Number(input.min);
+      const maximum = Number(input.max);
+      const increment = Number(input.dataset.quantityIncrement) || 1;
+      const current = Number(input.value) || minimum;
+      const next = Math.min(maximum, Math.max(minimum, current + Number(stepButton.dataset.quantityStep) * increment));
+      input.value = String(Number(next.toFixed(3)));
+      input.dispatchEvent(new Event("change", { bubbles: true }));
       return;
     }
     const addButton = event.target.closest("[data-catalog-add]");
@@ -196,7 +220,8 @@ function openShopCatalog(shopId) {
         const available = Number(card.querySelector(".shopCatalogQuantity").max);
         const product = shop.items.find(function (entry) { return String(entry.id) === String(itemId); });
         const unit = product?.quantityUnit || "pcs";
-        const validQuantity = Number.isFinite(quantity) && quantity > 0 && (unit !== "pcs" || Number.isInteger(quantity));
+        const input = card.querySelector(".shopCatalogQuantity");
+        const validQuantity = Number.isFinite(quantity) && quantity >= Number(input.min) && quantity <= available && (unit !== "pcs" || Number.isInteger(quantity));
         if (!validQuantity || quantity > available) return;
         selected.set(itemId, quantity);
         addButton.textContent = shopInventoryText("added");
@@ -214,12 +239,14 @@ function openShopCatalog(shopId) {
       selected.forEach(function (quantity, itemId) {
         const product = shop.items.find(function (entry) { return entry.id === itemId; });
         if (!product) return;
+        const unitPrice = Number(product.price) || 0;
         const existing = category.items.find(function (entry) {
           return normalizeItemName(entry.name) === normalizeItemName(product.name) && (entry.quantityUnit || "pcs") === (product.quantityUnit || "pcs") && entry.purchased !== true && !isRecurringShoppingItem(entry);
         });
         if (existing) {
           existing.quantity = (Number(existing.quantity) || 0) + quantity;
-          existing.estimatedPrice = Number(existing.estimatedPrice || 0) + Number(product.price || 0) * quantity;
+          // Keep the shop owner's one-unit price separate from the shopper's requested quantity.
+          existing.estimatedPrice = unitPrice;
           existing.preferredShop = shop.name;
         } else {
           const id = createItemId();
@@ -230,7 +257,7 @@ function openShopCatalog(shopId) {
             quantityUnit: product.quantityUnit || "pcs",
             notes: "",
             preferredShop: shop.name,
-            estimatedPrice: Number(product.price || 0) * quantity,
+            estimatedPrice: unitPrice,
             actualPrice: 0,
             purchaseDate: null,
             purchased: false,

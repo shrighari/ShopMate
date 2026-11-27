@@ -561,6 +561,8 @@ registerLanguage("ta", {
     enterNotes: "குறிப்புகளை உள்ளிடவும்",
     enterPreferredShop: "விருப்பமான கடையை உள்ளிடவும்",
     enterQuantity: "அளவை உள்ளிடவும்",
+    decreaseQuantity: "அளவைக் குறைக்கவும்",
+    increaseQuantity: "அளவை அதிகரிக்கவும்",
     estimatedPrice: "மதிப்பிடப்பட்ட விலை",
     item: "பொருள்",
     itemAdded: "பொருள் சேர்க்கப்பட்டது",

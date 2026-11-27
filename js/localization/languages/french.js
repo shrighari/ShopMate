@@ -563,6 +563,8 @@ registerLanguage("fr", {
     enterNotes: "Saisissez les notes",
     enterPreferredShop: "Saisissez le magasin préféré",
     enterQuantity: "Saisissez la quantité",
+    decreaseQuantity: "Diminuer la quantité",
+    increaseQuantity: "Augmenter la quantité",
     estimatedPrice: "Prix estimé",
     item: "Article",
     itemAdded: "Article ajouté",

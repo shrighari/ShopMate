@@ -322,20 +322,23 @@ function renderBusinessSideDrawer() {
     }
   });
   header.appendChild(profile);
+  if (canShowShopMateAccountSwitch()) {
+    const switchButton = document.createElement("button");
+    switchButton.type = "button";
+    switchButton.className = "drawerSwitchAccount businessSwitchAccountItem";
+    switchButton.setAttribute("aria-label", shopInventoryText("switchAccount"));
+    switchButton.title = shopInventoryText("switchAccount");
+    const switchIcon = document.createElement("img");
+    switchIcon.src = getIconPath("features", "group");
+    switchIcon.className = "icon featureIcon";
+    switchIcon.alt = "";
+    const switchLabel = document.createElement("span");
+    switchLabel.textContent = shopInventoryText("switchAccount");
+    switchButton.append(switchIcon, switchLabel);
+    switchButton.addEventListener("click", switchShopMateAccount);
+    header.appendChild(switchButton);
+  }
   drawer.appendChild(header);
-
-  const switchButton = document.createElement("button");
-  switchButton.type = "button";
-  switchButton.className = "drawerItem businessSwitchAccountItem";
-  const switchIcon = document.createElement("img");
-  switchIcon.src = getIconPath("features", "group");
-  switchIcon.className = "icon featureIcon";
-  switchIcon.alt = "";
-  const switchLabel = document.createElement("span");
-  switchLabel.textContent = shopInventoryText("switchAccount");
-  switchButton.append(switchIcon, switchLabel);
-  switchButton.addEventListener("click", switchShopMateAccount);
-  drawer.appendChild(switchButton);
 
   const menu = document.createElement("div");
   menu.className = "drawerMenu";

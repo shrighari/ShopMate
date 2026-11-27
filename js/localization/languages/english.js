@@ -546,6 +546,8 @@ registerLanguage("en", {
     enterNotes: "Enter notes",
     enterPreferredShop: "Enter preferred shop",
     enterQuantity: "Enter quantity",
+    decreaseQuantity: "Decrease quantity",
+    increaseQuantity: "Increase quantity",
     estimatedPrice: "Estimated Price",
     item: "Item",
     itemAdded: "Item added",

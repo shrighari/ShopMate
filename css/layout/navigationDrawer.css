@@ -71,10 +71,19 @@
 .drawerHeader {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-start;
+  gap: 10px;
   padding: 18px 20px;
   border-bottom: 1px solid var(--borderColor);
 }
+/* Keeps the profile flexible so long names wrap beside the compact account-switch action. */
+.drawerHeader > .drawerProfile { flex: 1 1 auto; min-width: 0; }
+/* Places account switching in the drawer header without crowding long profile names. */
+.drawerSwitchAccount { display: flex; flex: 0 0 72px; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 58px; margin: 0; padding: 4px; border: 1px solid color-mix(in srgb, var(--warningText) 58%, transparent); border-radius: var(--radiusCompact); background: var(--warningSurface); box-shadow: 0 5px 14px var(--shadowAmbient); color: var(--warningText); text-align: center; font-size: var(--fontSizeMicro); font-weight: 700; line-height: 1.1; cursor: pointer; transition: transform var(--animationSpeed) ease, box-shadow var(--animationSpeed) ease, background-color var(--animationSpeed) ease; }
+.drawerSwitchAccount:hover { background: color-mix(in srgb, var(--warningSurface) 82%, var(--warningText)); box-shadow: 0 7px 18px var(--shadowAmbient); transform: translateY(-1px); }
+.drawerSwitchAccount:focus-visible { outline: 3px solid var(--focusRing); outline-offset: 2px; }
+.drawerSwitchAccount .icon { width: 20px; height: 20px; filter: none; }
+.drawerSwitchAccount span { max-width: 100%; overflow-wrap: anywhere; }
 /* Drawer Menu */
 .drawerMenu {
   padding: var(--spacingCompact);
@@ -139,7 +148,7 @@
   font-size: var(--fontSizeBodySmall);
   font-weight: 600;
   color: var(--textPrimary);
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
 }
 
 /* Styles the drawer logout component and its layout. */

@@ -891,7 +891,7 @@ function openPurchaseConfirmation(itemId) {
       </div>
       <div class="formField">
         <label class="formLabel">${t("category.shop")}</label>
-        <input type="text" id="actualShopInput" class="bottomSheetInput" value="" placeholder="${t("category.shop")} (optional)">
+        <input type="text" id="actualShopInput" class="bottomSheetInput" value="${escapeHtml(item.preferredShop || "")}" placeholder="${t("category.shop")} (optional)">
       </div>
       <div class="bottomSheetButtonRow">
         <button
@@ -945,7 +945,11 @@ function openBulkPurchaseConfirmation(items) {
     name.textContent = item.name;
     const quantity = document.createElement("small");
     quantity.textContent = `${item.quantity} ${getQuantityUnitLabel(item.quantityUnit)}`;
-    itemInfo.append(name, quantity);
+    const estimatedPrice = document.createElement("small");
+    const estimatedAmount = Number(item.estimatedPrice);
+    estimatedPrice.className = "bulkPurchaseEstimatedPrice";
+    estimatedPrice.textContent = `${t("item.estimatedPrice")}: ${getCurrencySymbol()}${Number.isFinite(estimatedAmount) ? estimatedAmount : 0}`;
+    itemInfo.append(name, quantity, estimatedPrice);
     const priceField = document.createElement("label");
     priceField.className = "bulkPurchasePriceField";
     const priceLabel = document.createElement("span");

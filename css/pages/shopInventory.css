@@ -32,7 +32,7 @@
 .businessDashboardPage .businessProductDeleteButton,
 .businessDashboardPage .businessProductDeleteButton span { color: #fff !important; }
 .businessDashboardPage .businessProductCard > .inventoryProductActions .destructiveActionButton:active { background: var(--dangerDeep); border-color: var(--dangerDeep); }
-.businessSwitchAccountItem { margin: 8px 14px 0; width: calc(100% - 28px); border-bottom: 1px solid var(--borderColor); border-radius: 0; }
+.businessSwitchAccountItem { flex-basis: 72px; }
 .businessManagementItem { margin: 0 14px; width: calc(100% - 28px); }
 .businessDrawerProfile { cursor: default; }
 .businessDrawerProfile small { color: var(--mutedTextColor); overflow-wrap: anywhere; }
@@ -100,25 +100,32 @@
 .shopCatalogClose { width: 38px; height: 38px; border: 0; border-radius: 50%; background: var(--surfaceColor); color: var(--textPrimary); font-size: 26px; }
 .shopCatalogList { display: grid; gap: 10px; overflow-y: auto; padding: 2px 2px 10px; }
 /* Keeps catalog thumbnails, item details, quantity, and add action aligned. */
-.shopCatalogItem { display: grid; grid-template-columns: 52px minmax(0, 1fr) 88px auto; align-items: center; gap: 10px; padding: 10px; border-radius: 16px; background: var(--surfaceColor); }
+.shopCatalogItem { display: grid; grid-template-columns: 52px minmax(0, 1fr) 126px auto; align-items: center; gap: 10px; padding: 10px; border-radius: 16px; background: var(--surfaceColor); }
 .shopCatalogItem > img, .shopCatalogItem > .shopInventoryImagePlaceholder { width: 52px; height: 52px; object-fit: cover; border-radius: 12px; }
 .shopCatalogDetails { display: grid; gap: 3px; min-width: 0; }
 .shopCatalogDetails strong { overflow-wrap: anywhere; }
+.shopCatalogDetails > span { width: fit-content; padding: 1px 6px; border-radius: 8px; background: var(--infoSurface); color: var(--infoColor); font-size: var(--fontSizeSmall); font-weight: 700; }
 .shopCatalogDetails small { color: var(--mutedTextColor); }
-.shopCatalogOrderQuantity { display: flex; align-items: center; gap: 3px; min-width: 0; min-height: 42px; padding: 0 8px; border: 1px solid var(--borderColor); border-radius: 12px; background: var(--cardColor); color: var(--textPrimary); }
-.shopCatalogQuantity { width: 100%; min-width: 0; min-height: 38px; padding: 4px; border: 0; background: transparent; color: var(--textPrimary); text-align: center; }
-.shopCatalogOrderQuantity > span { flex: 0 0 auto; color: var(--textSecondary); font-size: var(--fontSizeMicro); }
-.shopCatalogAdd { min-width: 68px; min-height: 42px; padding: 8px 10px; }
-.shopCatalogAdd.isSelected { border-color: var(--primaryColor); color: var(--primaryColor); }
+.shopCatalogOrderQuantity { display: flex; align-items: stretch; gap: 0; min-width: 0; min-height: 42px; padding: 0; overflow: hidden; border: 1px solid var(--borderColor); border-radius: 12px; background: var(--cardColor); color: var(--textPrimary); }
+.shopCatalogQuantityStep { display: inline-grid; place-items: center; flex: 0 0 27px; width: 27px; min-height: 40px; padding: 0; border: 0; border-radius: 0; background: var(--primaryTint); color: var(--primaryDark); font-size: 18px; font-weight: 700; line-height: 1; transition: background-color var(--animationSpeed) ease; }
+.shopCatalogQuantityStep[data-quantity-step="-1"] { border-right: 1px solid var(--borderColor); }
+.shopCatalogQuantityStep[data-quantity-step="1"] { border-right: 1px solid var(--borderColor); border-left: 1px solid var(--borderColor); background: var(--surfaceColor); }
+.shopCatalogQuantityStep:active { background: var(--primaryColor); color: var(--textOnPrimary); }
+.shopCatalogQuantityStep:disabled { opacity: .45; }
+.shopCatalogQuantity { flex: 1 1 20px; width: 24px; min-width: 18px; min-height: 38px; padding: 4px 0; border: 0; background: transparent; color: var(--textPrimary); text-align: center; }
+.shopCatalogQuantityUnit { display: inline-flex; flex: 0 0 auto; align-items: center; padding: 0 4px; color: var(--textSecondary); font-size: var(--fontSizeMicro); }
+.shopCatalogAdd { min-width: 68px; min-height: 42px; padding: 8px 10px; background: var(--successColor); color: var(--textOnPrimary); }
+.shopCatalogAdd.isSelected { border-color: var(--successDeep); background: var(--successDeep); color: var(--textOnPrimary); }
+.shopCatalogAdd:disabled { opacity: .55; }
 .shopCatalogDialog footer { padding-top: 12px; }
 .shopCatalogDialog footer button { width: 100%; }
 /* Stacks each add button under the details when the modal is very narrow. */
 @media (max-width: 400px) {
   .shopCatalogDialog { padding: 12px; }
-  .shopCatalogItem { grid-template-columns: 44px minmax(0, 1fr) 76px; gap: 8px; }
+  .shopCatalogItem { grid-template-columns: 44px minmax(50px, 1fr) 116px 62px; gap: 6px; }
   .shopCatalogItem > img, .shopCatalogItem > .shopInventoryImagePlaceholder { width: 44px; height: 44px; }
-  .shopCatalogOrderQuantity { padding: 0 5px; }
-  .shopCatalogAdd { grid-column: 2 / 4; width: 100%; }
+  .shopCatalogOrderQuantity { border-radius: 10px; }
+  .shopCatalogAdd { width: 100%; min-width: 0; padding: 8px 4px; font-size: var(--fontSizeMicro); }
 }
 
 /* Gives Business the same readable type hierarchy and layered glass surfaces as the shopper dashboard. */

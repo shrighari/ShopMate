@@ -653,6 +653,22 @@ function switchShopMateAccount() {
   clearUserSession();
   window.location.href = "../pages/loginPage.html";
 }
+/* Show account switching only when this device has a shop owner and a separate shopper account. */
+function canShowShopMateAccountSwitch() {
+  const currentUser = getCurrentUser();
+  if (!currentUser) return false;
+  const otherUsers = (appState.users || []).filter(function (user) {
+    return String(user.id) !== String(currentUser.id);
+  });
+  if (currentUser.shopOwner === true) {
+    return otherUsers.some(function (user) {
+      return user.shopOwner !== true && Boolean(getUserPrimaryGroup(user.id));
+    });
+  }
+  return Boolean(getUserPrimaryGroup(currentUser.id)) && otherUsers.some(function (user) {
+    return user.shopOwner === true;
+  });
+}
 /* Get Current Group Members - Returns all members belonging to the active group. */
 function getCurrentGroupMembers() {
   if (!appState.activeGroup) {

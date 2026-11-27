@@ -254,6 +254,8 @@
 .bulkPurchaseItemInfo { display: grid; gap: 4px; min-width: 0; }
 .bulkPurchaseItemInfo strong { overflow-wrap: anywhere; }
 .bulkPurchaseItemInfo small { color: var(--mutedTextColor); }
+/* Highlights the saved estimate beside each item so it can guide the optional actual-price entry. */
+.bulkPurchaseEstimatedPrice { color: var(--infoColor) !important; font-weight: 700; }
 .bulkPurchasePriceField { display: grid; gap: 5px; min-width: 0; color: var(--textSecondary); font-size: var(--fontSizeCaption); }
 .bulkPurchasePriceField .bottomSheetInput { min-height: 44px; }
 @media (max-width: 420px) {
