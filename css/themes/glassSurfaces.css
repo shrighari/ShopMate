@@ -74,3 +74,16 @@
     background: var(--cardColor);
   }
 }
+
+/* Raises the multi-select controls above item cards with a more opaque, clearly edged glass surface. */
+.bulkActionBar {
+  background: color-mix(in srgb, var(--cardColor) 96%, var(--primaryColor) 4%);
+  border: 1px solid color-mix(in srgb, var(--primaryColor) 38%, var(--borderColor));
+  -webkit-backdrop-filter: blur(24px) saturate(1.4);
+  backdrop-filter: blur(24px) saturate(1.4);
+  box-shadow: 0 14px 34px rgba(15, 23, 42, .24), 0 0 0 3px color-mix(in srgb, var(--primaryColor) 12%, transparent);
+}
+
+/* Keeps multi-select counts prominent against the distinct glass action bar. */
+.bulkSelectionCount { color: var(--primaryDark); font-weight: 700; }
+.darkMode .bulkSelectionCount { color: var(--infoColor); }

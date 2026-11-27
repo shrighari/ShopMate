@@ -911,31 +911,113 @@ function openPurchaseConfirmation(itemId) {
   `;
   openBottomSheet();
 }
-/* Confirm Purchase */
-function confirmPurchase(itemId) {
-  const currentCategory = getActiveCategory();
-  if (!currentCategory) {
-    return;
-  }
-  const item = currentCategory.items.find(function (item) {
-    return item.id === itemId;
+/* Collect a separate actual-price entry for every selected item before confirming the batch. */
+function openBulkPurchaseConfirmation(items) {
+  if (!bottomSheetContent || !items.length) return;
+  bottomSheetContent.replaceChildren();
+  const form = document.createElement("form");
+  form.className = "bulkPurchaseForm";
+  const header = document.createElement("div");
+  header.className = "bottomSheetHeader";
+  const title = document.createElement("h2");
+  title.textContent = t("item.confirmBulkPurchase");
+  const close = document.createElement("button");
+  close.type = "button";
+  close.className = "closeButton";
+  close.setAttribute("aria-label", t("common.close"));
+  close.innerHTML = `<img src="${getIconPath("navigation", "close")}" class="icon actionIcon" alt="">`;
+  close.addEventListener("click", closeBottomSheet);
+  header.append(title, close);
+  const body = document.createElement("div");
+  body.className = "bottomSheetBody";
+  const hint = document.createElement("p");
+  hint.className = "bulkPurchasePriceHint";
+  hint.textContent = t("item.bulkPriceOptionalHint");
+  const rows = document.createElement("div");
+  rows.className = "bulkPurchaseRows";
+  items.forEach(function (item, index) {
+    const row = document.createElement("div");
+    row.className = "bulkPurchasePriceRow";
+    row.dataset.itemId = item.id;
+    const itemInfo = document.createElement("div");
+    itemInfo.className = "bulkPurchaseItemInfo";
+    const name = document.createElement("strong");
+    name.textContent = item.name;
+    const quantity = document.createElement("small");
+    quantity.textContent = `${item.quantity} ${getQuantityUnitLabel(item.quantityUnit)}`;
+    itemInfo.append(name, quantity);
+    const priceField = document.createElement("label");
+    priceField.className = "bulkPurchasePriceField";
+    const priceLabel = document.createElement("span");
+    priceLabel.textContent = t("item.actualPricePaid");
+    const wrapper = document.createElement("div");
+    wrapper.className = "currencyInputWrapper";
+    const currency = document.createElement("span");
+    currency.className = "currencySymbol";
+    currency.textContent = getCurrencySymbol();
+    const input = document.createElement("input");
+    input.className = "bottomSheetInput currencyInput";
+    input.type = "number";
+    input.min = "0";
+    input.step = "0.01";
+    input.inputMode = "decimal";
+    input.dataset.bulkPurchasePrice = "true";
+    input.dataset.itemId = item.id;
+    input.id = `bulkPurchasePrice-${index}`;
+    priceField.htmlFor = input.id;
+    wrapper.append(currency, input);
+    priceField.append(priceLabel, wrapper);
+    row.append(itemInfo, priceField);
+    rows.appendChild(row);
   });
-  if (!item) {
-    return;
-  }
-  if (typeof canCurrentUserUseItem === "function" && !canCurrentUserUseItem(item)) return;
-  const actualPriceInput = document.getElementById("actualPriceInput");
-  const rawActualPrice = actualPriceInput?.value.trim() ?? "";
-  const enteredActualPrice =
-    rawActualPrice === "" ? null : Number(rawActualPrice);
-  if (
-    enteredActualPrice !== null &&
-    (!Number.isFinite(enteredActualPrice) || enteredActualPrice < 0)
-  ) {
-    actualPriceInput?.focus();
-    actualPriceInput?.reportValidity();
-    return;
-  }
+  const buttons = document.createElement("div");
+  buttons.className = "bottomSheetButtonRow";
+  const cancel = document.createElement("button");
+  cancel.type = "button";
+  cancel.className = "secondaryButton";
+  cancel.textContent = t("common.cancel");
+  cancel.addEventListener("click", closeBottomSheet);
+  const confirm = document.createElement("button");
+  confirm.type = "submit";
+  confirm.className = "primaryButton";
+  confirm.textContent = t("common.confirm");
+  buttons.append(cancel, confirm);
+  body.append(hint, rows, buttons);
+  form.append(header, body);
+  form.addEventListener("submit", function (event) {
+    event.preventDefault();
+    const inputs = Array.from(form.querySelectorAll("[data-bulk-purchase-price]"));
+    const purchases = inputs.map(function (input) {
+      return {
+        item: getActiveCategory()?.items.find(function (candidate) { return String(candidate.id) === String(input.dataset.itemId); }),
+        price: input.value.trim() === "" ? null : Number(input.value),
+      };
+    });
+    const invalidInput = inputs.find(function (input) { return input.value.trim() !== "" && !input.checkValidity(); });
+    if (invalidInput) {
+      invalidInput.reportValidity();
+      return;
+    }
+    const category = getActiveCategory();
+    if (!category || purchases.some(function (purchase) { return !purchase.item || purchase.item.purchased; })) return;
+    purchases.forEach(function (purchase) {
+      applyConfirmedPurchase(purchase.item, category, purchase.price, purchase.item.preferredShop || "");
+    });
+    calculateGroupBudget(appState.activeGroup);
+    saveAppState();
+    closeBottomSheet();
+    renderFilteredItems();
+    if (typeof renderBudgetDashboardWidget === "function") renderBudgetDashboardWidget();
+    showSnackbar(t("item.itemsPurchasedCount", { count: purchases.length }));
+  });
+  bottomSheetContent.appendChild(form);
+  openBottomSheet();
+}
+
+/* Apply purchase state, purchase history, budget changes, and notification for one pending item. */
+function applyConfirmedPurchase(item, currentCategory, enteredActualPrice = null, actualShop = "") {
+  if (!item || !currentCategory || item.purchased) return false;
+  if (typeof canCurrentUserUseItem === "function" && !canCurrentUserUseItem(item)) return false;
   const estimatedPrice = Number(item.estimatedPrice);
   const hasEstimatedPrice =
     item.estimatedPrice !== null &&
@@ -950,8 +1032,6 @@ function confirmPurchase(itemId) {
       : hasEstimatedPrice
         ? estimatedPrice
         : 0;
-  const actualShop =
-    document.getElementById("actualShopInput")?.value.trim() || "";
   const isRecurring =
     item.recurrence &&
     item.recurrence.enabled === true &&
@@ -1038,15 +1118,6 @@ function confirmPurchase(itemId) {
   }
   updateBudgetTracking(currentCategory.name);
   calculateGroupBudget(appState.activeGroup);
-  saveAppState();
-  closeBottomSheet();
-  renderFilteredItems();
-  if (typeof renderBudgetDashboardWidget === "function") {
-    renderBudgetDashboardWidget();
-  }
-  showSnackbar(
-    item.purchased ? t("item.itemPurchased") : t("item.itemRestored"),
-  );
   createNotification(
     "purchase",
     t("notifications.itemPurchased"),
@@ -1066,6 +1137,32 @@ function confirmPurchase(itemId) {
       },
     },
   );
+  return true;
+}
+
+/* Confirm one purchase from the detail sheet and refresh the visible list. */
+function confirmPurchase(itemId) {
+  const currentCategory = getActiveCategory();
+  if (!currentCategory) return;
+  const item = currentCategory.items.find(function (entry) {
+    return String(entry.id) === String(itemId);
+  });
+  if (!item || (typeof canCurrentUserUseItem === "function" && !canCurrentUserUseItem(item))) return;
+  const actualPriceInput = document.getElementById("actualPriceInput");
+  const rawActualPrice = actualPriceInput?.value.trim() ?? "";
+  const enteredActualPrice = rawActualPrice === "" ? null : Number(rawActualPrice);
+  if (enteredActualPrice !== null && (!Number.isFinite(enteredActualPrice) || enteredActualPrice < 0)) {
+    actualPriceInput?.focus();
+    actualPriceInput?.reportValidity();
+    return;
+  }
+  const actualShop = document.getElementById("actualShopInput")?.value.trim() || "";
+  if (!applyConfirmedPurchase(item, currentCategory, enteredActualPrice, actualShop)) return;
+  saveAppState();
+  closeBottomSheet();
+  renderFilteredItems();
+  if (typeof renderBudgetDashboardWidget === "function") renderBudgetDashboardWidget();
+  showSnackbar(t("item.itemPurchased"));
 }
 /* Update Budget Tracking */
 function updateBudgetTracking(categoryName) {

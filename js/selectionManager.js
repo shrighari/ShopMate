@@ -61,19 +61,63 @@ function bulkFavoriteItems() {
   });
   clearSelectionMode();
 }
-/* Bulk Purchased */
+/* Purchase every selected list item or re-add every selected purchased item. */
 function bulkPurchasedItems() {
+  const category = getActiveCategory();
+  if (!category) return;
   const selectedIds = [...appState.selectedItems];
-  selectedIds.forEach(function (itemId) {
-    openPurchaseConfirmation(itemId);
+  const selectedItems = selectedIds.map(function (itemId) {
+    return category.items.find(function (item) { return String(item.id) === String(itemId); });
+  }).filter(function (item) {
+    return item && canCurrentUserUseItem(item);
   });
+  if (appState.activeTab === "purchased") {
+    selectedItems.forEach(function (item) { openPurchaseConfirmation(item.id); });
+  } else if (appState.activeTab === "lists") {
+    openBulkPurchaseConfirmation(selectedItems);
+  }
   clearSelectionMode();
 }
-/* Bulk Delete */
+/* Delete selected items in one batch so rerendering cannot interrupt remaining IDs. */
 function bulkDeleteItems() {
-  appState.selectedItems.forEach(function (itemId) {
-    deleteItem(itemId);
-  });
+  const selectedIds = new Set(appState.selectedItems.map(String));
+  const category = getActiveCategory();
+  if (appState.activeTab === "favorites") {
+    const selectedNames = new Set(appState.selectedItems.map(function (itemId) { return normalizeItemName(itemId); }));
+    appState.favoriteItems = appState.favoriteItems.filter(function (favorite) {
+      return !selectedNames.has(normalizeItemName(favorite.name));
+    });
+    if (category) category.items.forEach(function (item) {
+      if (selectedNames.has(normalizeItemName(item.name))) item.isFavorite = false;
+    });
+    saveAppState();
+    appState.selectionMode = false;
+    appState.selectedItems = [];
+    hideBulkActionBar();
+    renderFilteredItems();
+    updateNotificationBadge();
+    return;
+  }
+  if (category) {
+    const deletedItems = [];
+    category.items.forEach(function (item, index) {
+      if (selectedIds.has(String(item.id)) && canCurrentUserUseItem(item)) {
+        deletedItems.push({ item: item, index: index });
+      }
+    });
+    deletedItems.slice().reverse().forEach(function (entry) {
+      category.items.splice(entry.index, 1);
+    });
+    if (deletedItems.length) {
+      saveAppState();
+      appState.selectionMode = false;
+      appState.selectedItems = [];
+      hideBulkActionBar();
+      renderFilteredItems();
+      showUndoSnackbarGroup(deletedItems);
+      return;
+    }
+  }
   clearSelectionMode();
 }
 /* Exit Selection On Overlay Click */

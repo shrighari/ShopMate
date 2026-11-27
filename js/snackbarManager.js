@@ -3,8 +3,7 @@ const snackbar = document.getElementById("snackbar");
 const snackbarText = document.getElementById("snackbarText");
 const snackbarUndoButton = document.getElementById("snackbarUndoButton");
 
-let undoItem = null;
-let undoIndex = null;
+let undoItems = [];
 let timeout = null;
 
 /* Show a temporary message without attaching an undo action. */
@@ -30,16 +29,18 @@ function showSnackbar(message) {
 
 /* Keep a deleted item and its position available while the undo notice is visible. */
 function showUndoSnackbar(item, index) {
+  showUndoSnackbarGroup([{ item: item, index: index }]);
+}
+
+/* Keep a batch of deleted items and their original positions available for one undo action. */
+function showUndoSnackbarGroup(items) {
   if (!snackbar || !snackbarText || !snackbarUndoButton) {
     return;
   }
-
-  undoItem = item;
-  undoIndex = index;
-
-  snackbarText.textContent = t("common.itemDeleted", {
-    itemName: item.name,
-  });
+  undoItems = items.slice();
+  snackbarText.textContent = items.length === 1
+    ? t("common.itemDeleted", { itemName: items[0].item.name })
+    : t("common.itemsDeleted", { count: items.length });
 
   snackbarUndoButton.style.display = "block";
 
@@ -48,15 +49,14 @@ function showUndoSnackbar(item, index) {
   clearTimeout(timeout);
 
   timeout = setTimeout(function () {
-    undoItem = null;
-    undoIndex = null;
+    undoItems = [];
     snackbar.classList.add("hidden");
   }, 5000);
 }
 
-/* Restore the most recently deleted item to its original list position. */
+/* Restore one or more deleted items to their original list positions. */
 function undoDelete() {
-  if (!undoItem) {
+  if (!undoItems.length) {
     return;
   }
 
@@ -66,13 +66,14 @@ function undoDelete() {
     return;
   }
 
-  category.items.splice(undoIndex, 0, undoItem);
+  undoItems.slice().sort(function (left, right) { return left.index - right.index; }).forEach(function (entry) {
+    category.items.splice(entry.index, 0, entry.item);
+  });
 
   saveAppState();
   renderFilteredItems();
 
-  undoItem = null;
-  undoIndex = null;
+  undoItems = [];
 
   clearTimeout(timeout);
 
